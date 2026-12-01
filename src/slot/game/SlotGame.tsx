@@ -1,20 +1,21 @@
 import { useRef, useState } from 'react'
 import { BASE_STRIPS, BONUS, BONUS_STRIPS, MAX_WIN, PAYLINES, PAYTABLE, PAYING, LINES, evaluate, spinGrid } from './engine'
 import type { Grid, LineWin, Sym } from './engine'
+import { SymbolArt } from './symbols'
 
 // Fair randomness for play (the simulation uses a seeded generator instead).
 const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 const LOOK: Record<Sym, string> = {
-  SEVEN: '7', BAR: 'BAR', BELL: '🔔', MELON: '🍉', GRAPE: '🍇',
-  CHERRY: '🍒', LEMON: '🍋', ORANGE: '🍊', WILD: 'WILD', SCATTER: '💎',
+  SEVEN: '7s', BAR: 'BARs', BELL: 'bells', MELON: 'melons', GRAPE: 'grapes',
+  CHERRY: 'cherries', LEMON: 'lemons', ORANGE: 'oranges', WILD: 'wilds', SCATTER: 'scatters',
 }
 const BETS = [1, 2, 5, 10]
 const START = 1000
 
 const Cell = ({ s, lit }: { s: Sym; lit: boolean }) => (
-  <div className={`cell sym-${s.toLowerCase()}${lit ? ' lit' : ''}`}>{LOOK[s]}</div>
+  <div className={`cell${lit ? ' lit' : ''}`}><SymbolArt s={s} /></div>
 )
 
 export default function SlotGame() {
@@ -57,7 +58,7 @@ export default function SlotGame() {
     setMsg(total > 0 ? `WIN ${fmt(total)}` : base.triggered ? '' : 'No win')
 
     if (base.triggered) {
-      setMsg(`💎 💎 💎  ${BONUS.spins} FREE SPINS at ${BONUS.multiplier}×!`)
+      setMsg(`3 SCATTERS! ${BONUS.spins} FREE SPINS at ${BONUS.multiplier}×!`)
       await sleep(1400)
       let left = BONUS.spins
       while (left > 0 && total < cap) {
@@ -98,7 +99,7 @@ export default function SlotGame() {
         <span>{msg}</span>
         {wins.length > 0 && (
           <span className="lines">
-            {wins.map((w) => `Line ${w.line + 1}: ${w.count}× ${LOOK[w.symbol]}`).join(' · ')}
+            {wins.map((w) => `Line ${w.line + 1}: ${w.count} ${LOOK[w.symbol]}`).join(' · ')}
           </span>
         )}
       </div>
@@ -122,13 +123,13 @@ export default function SlotGame() {
           <thead><tr><th>Symbol</th><th>3</th><th>4</th><th>5</th></tr></thead>
           <tbody>
             {PAYING.map((s) => (
-              <tr key={s}><td><span className={`sym-${s.toLowerCase()}`}>{LOOK[s]}</span></td>{PAYTABLE[s].map((p, i) => <td key={i}>{p}</td>)}</tr>
+              <tr key={s}><td><SymbolArt s={s} /></td>{PAYTABLE[s].map((p, i) => <td key={i}>{p}</td>)}</tr>
             ))}
           </tbody>
         </table>
         <p>
-          Pays are in line bets (your bet ÷ {LINES}). <b className="sym-wild">WILD</b> appears on reels 2–4 and
-          stands in for any symbol except 💎. Three 💎 on reels 1, 3 and 5 start {BONUS.spins} free spins
+          Pays are in line bets (your bet ÷ {LINES}). <SymbolArt s="WILD" /> appears on reels 2–4 and
+          stands in for any symbol except the scatter. Three scatters <SymbolArt s="SCATTER" /> on reels 1, 3 and 5 start {BONUS.spins} free spins
           at {BONUS.multiplier}×, which can retrigger. Max win {MAX_WIN.toLocaleString()}× your bet. Play money only.
         </p>
       </details>

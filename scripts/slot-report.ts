@@ -1,7 +1,6 @@
-// Prints the slot's exact RTP, checks it against a seeded simulation, and saves the simulation
-// results the maths page shows. Fails (exit 1) if the maths drifts from 96% or the two disagree.
+// Prints the slot's exact RTP and checks it against a seeded simulation of the TypeScript game.
+// Fails (exit 1) if the maths drifts from 96% or the two disagree. The big runs live in sim/ (Python).
 // Run: npm run slot:report
-import { writeFileSync } from 'node:fs'
 import { exactRtp, lineBreakdown, BASE_COUNTS, simulate } from '../src/slot/game/engine'
 
 const SPINS = 10_000_000
@@ -16,7 +15,6 @@ console.log('bonus RTP', pct(e.bonus), '| TOTAL RTP', pct(e.total))
 
 const s = simulate(SPINS, 1)
 console.log(`simulated ${SPINS.toLocaleString()} spins:`, { rtp: pct(s.rtp), sigma: s.sigma.toFixed(2), hit: pct(s.hitRate), trigger1in: (1 / s.triggerRate).toFixed(1), capped: s.capped, biggest: s.biggest })
-writeFileSync('src/slot/game/sim-results.json', JSON.stringify(s, null, 2) + '\n')
 
 const se = s.sigma / Math.sqrt(SPINS)
 const fail = [

@@ -1,19 +1,33 @@
 import { useState } from 'react'
 import { TOY, RTP, HIT, SIGMA, TOP_RTP, sigmaWithTop, simulate, pOperatorDown } from './toy'
 import SlotGame from './game/SlotGame'
+import { SymbolArt } from './game/symbols'
 import './game/slot-game.css'
 import { BASE_COUNTS, BASE_STRIPS, BONUS, BONUS_COUNTS, LINES, MAX_WIN, PAYTABLE, SYMBOLS, exactRtp, lineBreakdown } from './game/engine'
 import type { Sym } from './game/engine'
-import SIM from './game/sim-results.json'
+import PY from '../../sim/results/rtp_1e09_seed1.json'
+
+const SIM_CODE = 'https://github.com/quankafaka/alex-portfolio/tree/main/sim'
+const SIM = { spins: PY.spins, rtp: PY.rtp, sigma: PY.sigma, hitRate: PY.hit_rate, triggerRate: PY.trigger_rate, capped: PY.capped, seconds: PY.seconds }
 
 const EX = exactRtp()
 const LINE_ROWS = lineBreakdown(BASE_COUNTS)
+
+// The 7 worked through by hand: chance of 7-or-wild on each reel of the base game.
+const S7 = BASE_COUNTS.map((c) => ((c.SEVEN ?? 0) + (c.WILD ?? 0)) / Object.values(c).reduce((a, b) => a + (b ?? 0), 0))
+const SUB = ['₁', '₂', '₃', '₄', '₅']
+const [a, b, c, d, e] = S7
+const S7_ROWS = [
+  ['Exactly 3', `${a} × ${b} × ${c} × (1 − ${d})`],
+  ['Exactly 4', `${a} × ${b} × ${c} × ${d} × (1 − ${e})`],
+  ['All 5', `${a} × ${b} × ${c} × ${d} × ${e}`],
+]
 const NAME: Record<Sym, string> = {
-  SEVEN: '7', BAR: 'BAR', BELL: '🔔 Bell', MELON: '🍉 Melon', GRAPE: '🍇 Grapes',
-  CHERRY: '🍒 Cherry', LEMON: '🍋 Lemon', ORANGE: '🍊 Orange', WILD: 'WILD', SCATTER: '💎 Scatter',
+  SEVEN: 'Seven', BAR: 'Bar', BELL: 'Bell', MELON: 'Melon', GRAPE: 'Grapes',
+  CHERRY: 'Cherry', LEMON: 'Lemon', ORANGE: 'Orange', WILD: 'Wild', SCATTER: 'Scatter',
 }
 const TRIGGER_PARTS = BONUS.scatterReels.map((i) => `(3 × ${BASE_COUNTS[i].SCATTER} ÷ 40)`).join(' × ')
-const LINE_ML = `<math display="block"><mtable columnalign="left"><mtr><mtd><mi>P</mi><mo>(</mo><mtext>exactly 3</mtext><mo>)</mo><mo>=</mo><msub><mi>p</mi><mn>1</mn></msub><msub><mi>q</mi><mn>2</mn></msub><msub><mi>q</mi><mn>3</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>q</mi><mn>4</mn></msub><mo>)</mo></mtd></mtr><mtr><mtd><mi>P</mi><mo>(</mo><mtext>exactly 4</mtext><mo>)</mo><mo>=</mo><msub><mi>p</mi><mn>1</mn></msub><msub><mi>q</mi><mn>2</mn></msub><msub><mi>q</mi><mn>3</mn></msub><msub><mi>q</mi><mn>4</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>q</mi><mn>5</mn></msub><mo>)</mo></mtd></mtr><mtr><mtd><mi>P</mi><mo>(</mo><mtext>all 5</mtext><mo>)</mo><mo>=</mo><msub><mi>p</mi><mn>1</mn></msub><msub><mi>q</mi><mn>2</mn></msub><msub><mi>q</mi><mn>3</mn></msub><msub><mi>q</mi><mn>4</mn></msub><msub><mi>q</mi><mn>5</mn></msub></mtd></mtr></mtable></math>`
+const LINE_ML = `<math display="block"><mtable columnalign="left"><mtr><mtd><mi>P</mi><mo>(</mo><mtext>exactly 3</mtext><mo>)</mo><mo>=</mo><msub><mi>p</mi><mn>1</mn></msub><msub><mi>p</mi><mn>2</mn></msub><msub><mi>p</mi><mn>3</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mn>4</mn></msub><mo>)</mo></mtd></mtr><mtr><mtd><mi>P</mi><mo>(</mo><mtext>exactly 4</mtext><mo>)</mo><mo>=</mo><msub><mi>p</mi><mn>1</mn></msub><msub><mi>p</mi><mn>2</mn></msub><msub><mi>p</mi><mn>3</mn></msub><msub><mi>p</mi><mn>4</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mn>5</mn></msub><mo>)</mo></mtd></mtr><mtr><mtd><mi>P</mi><mo>(</mo><mtext>all 5</mtext><mo>)</mo><mo>=</mo><msub><mi>p</mi><mn>1</mn></msub><msub><mi>p</mi><mn>2</mn></msub><msub><mi>p</mi><mn>3</mn></msub><msub><mi>p</mi><mn>4</mn></msub><msub><mi>p</mi><mn>5</mn></msub></mtd></mtr></mtable></math>`
 
 // React 18's types have no MathML tags; these strings are our own static markup.
 const M = ({ ml }: { ml: string }) => <div className="formula" dangerouslySetInnerHTML={{ __html: ml }} />
@@ -308,7 +322,7 @@ export default function SlotPage() {
             a <em>max win cap</em>: it puts a ceiling on how big the rarest wins can get.
           </p>
           <p>
-            <strong>For this game:</strong> I'm designing for modest traffic, so a calm-to-medium volatility (σ ≈ 5.3, see section 5) and a
+            <strong>For this game:</strong> I'm designing for modest traffic, so a calm-to-medium volatility (σ ≈ {SIM.sigma.toFixed(1)}, see section 5) and a
             max win of 1,000× the bet.
           </p>
         </section>
@@ -356,27 +370,6 @@ export default function SlotPage() {
             land on 96% overall.
           </p>
 
-          <h3 className="sub">Where 1 in {FS.oneIn} and {BONUS_EV} come from</h3>
-          <p>These numbers aren't random. I start from how I want the game to feel, and work backwards:</p>
-          <ul className="steps">
-            <li>
-              <strong>How often should the bonus hit?</strong> Players expect it roughly every 100 to 250
-              spins. I pick 1 in {FS.oneIn}, then put just enough scatters on the reel strips to get there.
-            </li>
-            <li>
-              <strong>How much of the 96% should the bonus carry?</strong> Usually 25% to 40%. I
-              pick {pct(BONUS_RTP, 0)}.
-            </li>
-            <li>
-              <strong>That fixes the average bonus:</strong> {BONUS_RTP.toFixed(2)} × {FS.oneIn} = {BONUS_EV} bets.
-              Then I tune the number of free spins, the multiplier and the bonus reel strips until it
-              averages {BONUS_EV}.
-            </li>
-            <li>
-              <strong>The base game gets the rest:</strong> {pct(RTP - BONUS_RTP, 0)}.
-            </li>
-          </ul>
-
           <h3 className="sub">Retriggers</h3>
           <p>
             Sometimes the scatters land again during the free spins, and the player gets {FS.n} more. So how
@@ -414,33 +407,49 @@ export default function SlotPage() {
             many of each symbol sits on each reel. Wilds only go on reels 2 to 4, scatters only on reels
             1, 3 and 5. The free spins use their own, richer strips.
           </p>
-          <div className="strips">
-            {([['Base game', BASE_COUNTS], ['Free spins', BONUS_COUNTS]] as const).map(([title, counts]) => (
-              <table key={title} className="paytable">
-                <thead><tr><th>{title}</th>{counts.map((_, i) => <th key={i}>Reel {i + 1}</th>)}</tr></thead>
-                <tbody>
-                  {SYMBOLS.map((s) => (
-                    <tr key={s}><td>{NAME[s]}</td>{counts.map((c, i) => <td key={i}>{c[s] ?? '–'}</td>)}</tr>
-                  ))}
-                </tbody>
-              </table>
-            ))}
-          </div>
+          <Strips />
 
           <h3 className="sub">The exact RTP of the line wins</h3>
           <p>
             Every payline looks at one random stop on each reel, so every line has the same odds. That
-            means one line's average pay is the game's RTP from line wins. For a symbol, call <i>p₁</i> the
-            chance reel 1 shows it, and <i>q₂</i> to <i>q₅</i> the chance the other reels show it or a wild.
+            means one line's average pay is the game's RTP from line wins. For a symbol, call <i>p₁</i> to <i>p₅</i> the
+            chance that reel shows it, counting a wild as the symbol (reel 1 has no wilds).
             Wins count from the left, so:
           </p>
           <M ml={LINE_ML} />
+          <p>
+            <strong>Example: the 7 in the base game.</strong> Each reel has {BASE_COUNTS[0].SEVEN} sevens out
+            of 40. Reels 2 to 4 also have wilds, and a wild counts as a 7 too:
+          </p>
+          <table className="paytable">
+            <thead><tr><th></th>{BASE_COUNTS.map((_, i) => <th key={i}>Reel {i + 1}</th>)}</tr></thead>
+            <tbody>
+              <tr><td>7s + wilds</td>{BASE_COUNTS.map((c, i) => <td key={i}>{c.SEVEN}{c.WILD ? ` + ${c.WILD}` : ''}</td>)}</tr>
+              <tr><td>Chance</td>{S7.map((q, i) => <td key={i}>p{SUB[i]} = {q}</td>)}</tr>
+            </tbody>
+          </table>
+          <table className="paytable">
+            <thead><tr><th>Win</th><th>Probability</th><th></th><th>Pays</th><th>Adds to RTP</th></tr></thead>
+            <tbody>
+              {S7_ROWS.map(([label, calc], k) => (
+                <tr key={k}>
+                  <td>{label}</td><td>{calc}</td><td>1 in {Math.round(1 / LINE_ROWS[0].exactly[k]).toLocaleString('en-CA')}</td>
+                  <td>{PAYTABLE.SEVEN[k]}</td><td>{pct(LINE_ROWS[0].exactly[k] * PAYTABLE.SEVEN[k], 2)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr><td colSpan={4}>The 7 adds</td><td>{pct(LINE_ROWS[0].rtp, 2)}</td></tr></tfoot>
+          </table>
+          <p>
+            Two things to watch: the wilds raise the chance on reels 2 to 4, and for "exactly 3" reel 5
+            doesn't matter, because the line already stopped at reel 4.
+          </p>
           <p>Multiply each by the paytable (in line bets) and add up over the 8 symbols:</p>
           <table className="paytable">
             <thead><tr><th>Symbol</th><th>3 pays</th><th>4 pays</th><th>5 pays</th><th>Adds to RTP</th></tr></thead>
             <tbody>
               {LINE_ROWS.map((r) => (
-                <tr key={r.symbol}><td>{NAME[r.symbol]}</td>{PAYTABLE[r.symbol].map((p, k) => <td key={k}>{p}</td>)}<td>{pct(r.rtp, 2)}</td></tr>
+                <tr key={r.symbol}><td className="symcell"><SymbolArt s={r.symbol} /> {NAME[r.symbol]}</td>{PAYTABLE[r.symbol].map((p, k) => <td key={k}>{p}</td>)}<td>{pct(r.rtp, 2)}</td></tr>
               ))}
             </tbody>
             <tfoot><tr><td colSpan={4}>Base game line wins</td><td>{pct(EX.base, 2)}</td></tr></tfoot>
@@ -469,8 +478,12 @@ export default function SlotPage() {
 
           <h3 className="sub">Checking it: {SIM.spins.toLocaleString()} spins</h3>
           <p>
-            The exact numbers come from the formulas. To check the game code really does what the maths
-            says, I ran the actual game {SIM.spins.toLocaleString()} times:
+            The exact numbers come from the formulas. To check the game really does what the maths
+            says, I played it {SIM.spins.toLocaleString()} times. For that I wrote a fast version of the
+            game in Python that plays thousands of spins at once on every CPU core: a billion spins take
+            about {Math.round(SIM.seconds)} seconds on my laptop. It reads the reel strips and paytable from this
+            game's code, so both always play the same game. <a href={SIM_CODE} target="_blank" rel="noreferrer">The
+            simulation code is on GitHub ↗</a>
           </p>
           <table className="paytable">
             <thead><tr><th></th><th>Exact</th><th>Simulated</th></tr></thead>
@@ -496,6 +509,38 @@ export default function SlotPage() {
         </section>
       </main>
       <footer><a href="/">Back to the portfolio</a></footer>
+    </>
+  )
+}
+
+// Reel strip tables, as symbol counts or as the chance one row of that reel shows the symbol.
+function Strips() {
+  const [prob, setProb] = useState(false)
+  return (
+    <>
+      <div className="toggle">
+        <button className={prob ? '' : 'on'} onClick={() => setProb(false)}>Counts</button>
+        <button className={prob ? 'on' : ''} onClick={() => setProb(true)}>Probabilities</button>
+      </div>
+      {prob && <p className="chart-sub">Chance that one row of the reel shows the symbol: its count ÷ the strip length.</p>}
+      <div className="strips">
+        {([['Base game', BASE_COUNTS], ['Free spins', BONUS_COUNTS]] as const).map(([title, counts]) => {
+          const len = counts.map((c) => Object.values(c).reduce((a, b) => a + (b ?? 0), 0))
+          return (
+            <table key={title} className="paytable">
+              <thead><tr><th>{title}</th>{counts.map((_, i) => <th key={i}>Reel {i + 1}</th>)}</tr></thead>
+              <tbody>
+                {SYMBOLS.map((s) => (
+                  <tr key={s}><td className="symcell"><SymbolArt s={s} /> {NAME[s]}</td>{counts.map((c, i) => (
+                    <td key={i}>{!c[s] ? '–' : prob ? pct(c[s]! / len[i], 1) : c[s]}</td>
+                  ))}</tr>
+                ))}
+                <tr><td>Total</td>{len.map((l, i) => <td key={i}>{prob ? '100%' : l}</td>)}</tr>
+              </tbody>
+            </table>
+          )
+        })}
+      </div>
     </>
   )
 }

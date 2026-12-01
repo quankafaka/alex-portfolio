@@ -3,8 +3,8 @@
 export const TOY = [
   { outcome: '7 · 7 · 7', p: 1 / 1000, pay: 100 },
   { outcome: 'BAR · BAR · BAR', p: 1 / 200, pay: 40 },
-  { outcome: '🍒 · 🍒 · 🍒', p: 1 / 50, pay: 10 },
-  { outcome: 'One or two 🍒', p: 23 / 100, pay: 2 },
+  { outcome: 'Cherry · Cherry · Cherry', p: 1 / 50, pay: 10 },
+  { outcome: 'One or two cherries', p: 23 / 100, pay: 2 },
 ]
 
 const pWin = TOY.reduce((s, o) => s + o.p, 0)

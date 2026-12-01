@@ -46,6 +46,10 @@
 
 .next { border-top: 1px solid var(--border); }
 .paytable tr.current td { color: var(--accent); }
-.steps li { margin-bottom: 10px; max-width: 700px; }
 .strips { display: grid; gap: 16px; }
 .strips .paytable { margin: 0; font-size: 0.85rem; }
+.toggle { display: inline-flex; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.toggle button { padding: 6px 14px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.toggle button.on { background: var(--accent); color: #062b14; font-weight: 600; }
+.symcell { white-space: nowrap; }
+.symcell .sym { width: 24px; height: 24px; vertical-align: middle; margin-right: 6px; }

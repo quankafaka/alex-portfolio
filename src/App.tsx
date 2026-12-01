@@ -106,16 +106,16 @@ export default function App() {
             <p>
               A retro 5-reel slot built from the maths up: reel strips and a paytable tuned to a 96%
               return to player, calculated exactly from the reel strips and checked by simulating
-              10 million spins.
+              1 billion spins.
             </p>
             <div className="stats">
               <div><strong>96.00%</strong><span>exact RTP</span></div>
               <div><strong>5×3</strong><span>reels, 20 lines</span></div>
               <div><strong>1 in 132</strong><span>free spins bonus</span></div>
-              <div><strong>10M</strong><span>simulated spins</span></div>
+              <div><strong>1B</strong><span>simulated spins</span></div>
             </div>
             <div className="row">
-              <p className="stack">TypeScript · React · Monte Carlo</p>
+              <p className="stack">TypeScript · React · Python · NumPy · Monte Carlo</p>
               <a className="button" href="/slot/">Play &amp; see the maths</a>
             </div>
           </article>

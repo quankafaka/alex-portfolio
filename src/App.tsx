@@ -51,7 +51,7 @@ export default function App() {
       <main id="top">
         <header className="hero">
           <p className="eyebrow">Data scientist · Sports betting & online gaming</p>
-          <h1>I work on both sides of the betting market.</h1>
+          <h1>Actuary turned iGaming data scientist.</h1>
           <p className="lead">
             Team lead data scientist at an online gaming operator, building P&L, risk and pricing tools
             for sportsbook, casino and lotto. I also run a live automated betting strategy built on sharp
@@ -100,23 +100,23 @@ export default function App() {
           </article>
           <article className="card">
             <div className="row">
-              <h3><a href="/slot/">Retro slot machine: designing for 96% RTP →</a></h3>
-              <span className="dates">In progress</span>
+              <h3><a href="/slot/">Neon 7s: a slot machine designed for 96% RTP →</a></h3>
+              <span className="dates">Playable</span>
             </div>
             <p>
-              A retro-styled 5-reel slot built from the maths up: reel strips and a paytable tuned to a
-              96% return to player, proved exactly by enumerating every outcome and checked by
-              simulating millions of spins.
+              A retro 5-reel slot built from the maths up: reel strips and a paytable tuned to a 96%
+              return to player, calculated exactly from the reel strips and checked by simulating
+              10 million spins.
             </p>
             <div className="stats">
-              <div><strong>96%</strong><span>target RTP</span></div>
-              <div><strong>5×3</strong><span>reels, retro style</span></div>
-              <div><strong>Exact</strong><span>RTP by enumeration</span></div>
-              <div><strong>10M+</strong><span>simulated spins</span></div>
+              <div><strong>96.00%</strong><span>exact RTP</span></div>
+              <div><strong>5×3</strong><span>reels, 20 lines</span></div>
+              <div><strong>1 in 132</strong><span>free spins bonus</span></div>
+              <div><strong>10M</strong><span>simulated spins</span></div>
             </div>
             <div className="row">
               <p className="stack">TypeScript · React · Monte Carlo</p>
-              <a className="button" href="/slot/">See the maths</a>
+              <a className="button" href="/slot/">Play &amp; see the maths</a>
             </div>
           </article>
         </section>

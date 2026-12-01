@@ -1,5 +1,19 @@
 import { useState } from 'react'
 import { TOY, RTP, HIT, SIGMA, TOP_RTP, sigmaWithTop, simulate, pOperatorDown } from './toy'
+import SlotGame from './game/SlotGame'
+import './game/slot-game.css'
+import { BASE_COUNTS, BASE_STRIPS, BONUS, BONUS_COUNTS, LINES, MAX_WIN, PAYTABLE, SYMBOLS, exactRtp, lineBreakdown } from './game/engine'
+import type { Sym } from './game/engine'
+import SIM from './game/sim-results.json'
+
+const EX = exactRtp()
+const LINE_ROWS = lineBreakdown(BASE_COUNTS)
+const NAME: Record<Sym, string> = {
+  SEVEN: '7', BAR: 'BAR', BELL: '🔔 Bell', MELON: '🍉 Melon', GRAPE: '🍇 Grapes',
+  CHERRY: '🍒 Cherry', LEMON: '🍋 Lemon', ORANGE: '🍊 Orange', WILD: 'WILD', SCATTER: '💎 Scatter',
+}
+const TRIGGER_PARTS = BONUS.scatterReels.map((i) => `(3 × ${BASE_COUNTS[i].SCATTER} ÷ 40)`).join(' × ')
+const LINE_ML = `<math display="block"><mtable columnalign="left"><mtr><mtd><mi>P</mi><mo>(</mo><mtext>exactly 3</mtext><mo>)</mo><mo>=</mo><msub><mi>p</mi><mn>1</mn></msub><msub><mi>q</mi><mn>2</mn></msub><msub><mi>q</mi><mn>3</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>q</mi><mn>4</mn></msub><mo>)</mo></mtd></mtr><mtr><mtd><mi>P</mi><mo>(</mo><mtext>exactly 4</mtext><mo>)</mo><mo>=</mo><msub><mi>p</mi><mn>1</mn></msub><msub><mi>q</mi><mn>2</mn></msub><msub><mi>q</mi><mn>3</mn></msub><msub><mi>q</mi><mn>4</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>q</mi><mn>5</mn></msub><mo>)</mo></mtd></mtr><mtr><mtd><mi>P</mi><mo>(</mo><mtext>all 5</mtext><mo>)</mo><mo>=</mo><msub><mi>p</mi><mn>1</mn></msub><msub><mi>q</mi><mn>2</mn></msub><msub><mi>q</mi><mn>3</mn></msub><msub><mi>q</mi><mn>4</mn></msub><msub><mi>q</mi><mn>5</mn></msub></mtd></mtr></mtable></math>`
 
 // React 18's types have no MathML tags; these strings are our own static markup.
 const M = ({ ml }: { ml: string }) => <div className="formula" dangerouslySetInnerHTML={{ __html: ml }} />
@@ -11,6 +25,16 @@ const CLT_ML = `<math display="block"><msub><mover><mtext>RTP</mtext><mo>^</mo><
 const OP_ML = `<math display="block"><mi>P</mi><mo>(</mo><mtext>operator is down after&#160;</mtext><mi>N</mi><mtext>&#160;spins</mtext><mo>)</mo><mo>≈</mo><mi mathvariant="normal">Φ</mi><mrow><mo>(</mo><mo>−</mo><mfrac><mrow><mo>(</mo><mn>1</mn><mo>−</mo><mtext>RTP</mtext><mo>)</mo><msqrt><mi>N</mi></msqrt></mrow><mi>σ</mi></mfrac><mo>)</mo></mrow></math>`
 const N_ML = `<math display="block"><mi>N</mi><mo>≥</mo><msup><mrow><mo>(</mo><mfrac><mrow><mn>1.96</mn><mi>σ</mi></mrow><mrow><mn>1</mn><mo>−</mo><mtext>RTP</mtext></mrow></mfrac><mo>)</mo></mrow><mn>2</mn></msup><mo>=</mo><msup><mrow><mo>(</mo><mn>49</mn><mi>σ</mi><mo>)</mo></mrow><mn>2</mn></msup><mspace width="0.6em"/><mtext>at 96% RTP</mtext></math>`
 const VAR_ML = `<math display="block"><mtext>RTP share</mtext><mo>=</mo><mi>p</mi><mi>w</mi><mspace width="2em"/><mtext>share of&#160;</mtext><mi mathvariant="double-struck">E</mi><mo>[</mo><msup><mi>W</mi><mn>2</mn></msup><mo>]</mo><mo>=</mo><mi>p</mi><msup><mi>w</mi><mn>2</mn></msup><mo>=</mo><mo>(</mo><mi>p</mi><mi>w</mi><mo>)</mo><mo>·</mo><mi>w</mi></math>`
+
+const BONUS_ML = `<math display="block"><mi mathvariant="double-struck">E</mi><mo>[</mo><mtext>bonus win</mtext><mo>]</mo><mo>=</mo><mi>n</mi><mo>·</mo><mi>m</mi><mo>·</mo><msub><mi>μ</mi><mtext>bonus</mtext></msub></math>`
+const RETRIG_ML = `<math display="block"><mi mathvariant="double-struck">E</mi><mo>[</mo><mi>S</mi><mo>]</mo><mo>=</mo><mi>n</mi><mo>+</mo><mi>n</mi><mi>r</mi><mo>·</mo><mi mathvariant="double-struck">E</mi><mo>[</mo><mi>S</mi><mo>]</mo><mspace width="1em"/><mo>⇒</mo><mspace width="1em"/><mi mathvariant="double-struck">E</mi><mo>[</mo><mi>S</mi><mo>]</mo><mo>=</mo><mfrac><mi>n</mi><mrow><mn>1</mn><mo>−</mo><mi>n</mi><mi>r</mi></mrow></mfrac></math>`
+const TOTAL_ML = `<math display="block"><mtext>RTP</mtext><mo>=</mo><msub><mtext>RTP</mtext><mtext>base</mtext></msub><mo>+</mo><mi>P</mi><mo>(</mo><mtext>trigger</mtext><mo>)</mo><mo>·</mo><mi mathvariant="double-struck">E</mi><mo>[</mo><mtext>bonus win</mtext><mo>]</mo></math>`
+
+// Bonus example: 10 free spins, 3× multiplier, 1.5 bets average per free spin, triggers 1 in 150.
+const FS = { n: 10, m: 3, mu: 1.5, oneIn: 150 }
+const BONUS_EV = FS.n * FS.m * FS.mu
+const BONUS_RTP = BONUS_EV / FS.oneIn
+const RETRIG_SPINS = FS.n / (1 - FS.n / FS.oneIn) // retrigger chance per free spin = trigger chance
 
 const VOLS = [
   { label: 'Low', sigma: 5 },
@@ -29,20 +53,41 @@ function OperatorRisk() {
     for (let lg = LO; lg <= HI + 1e-9; lg += 0.05) pts.push(`${x(lg).toFixed(1)},${y(pOperatorDown(10 ** lg, sigma)).toFixed(1)}`)
     return 'M' + pts.join('L')
   }
+  const safeAt = (sigma: number) => ((1.96 * sigma) / (1 - RTP)) ** 2
+  const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}K`)
+  const at = (lg: number) => `${((lg - LO) / (HI - LO)) * 100}%`
   return (
     <figure className="sim">
-      <div className="chart-plot">
+      <h4 className="chart-title">Chance the operator is down, by spins played</h4>
+      <div className="y-title">Probability operator is down</div>
+      <div className="chart-plot with-y">
+        {[0, 0.1, 0.2, 0.3, 0.4, 0.5].map((p) => (
+          <span key={p} className="y-tick" style={{ top: `${(y(p) / H) * 100}%` }}>{p * 100}%</span>
+        ))}
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img"
           aria-label="Chance the operator is behind, against spins played, for low, medium and high volatility">
+          {[0.1, 0.2, 0.3, 0.4, 0.5].map((p) => <line key={p} x1="0" x2={W} y1={y(p)} y2={y(p)} className="grid" />)}
           <line x1="0" x2={W} y1={y(0.025)} y2={y(0.025)} className="target" />
           {VOLS.map((v, i) => <path key={v.label} className={`run run-${i}`} d={line(v.sigma)} />)}
         </svg>
-        <div className="chart-axis"><span>50%</span><span>0%</span></div>
+        <span className="target-label op">2.5%</span>
+        {VOLS.map((v, i) => {
+          const n = safeAt(v.sigma)
+          return (
+            <span key={v.label} className={`safe-dot run-${i}-bg`} style={{ left: at(Math.log10(n)), top: `${(y(0.025) / H) * 100}%` }}>
+              <b>{short(n)}</b>
+            </span>
+          )
+        })}
       </div>
-      <div className="sim-axis"><span>1K spins</span><span>100K</span><span>10M</span><span>100M</span></div>
+      <div className="sim-axis abs with-y">
+        {([[3, '1K spins'], [5, '100K'], [7, '10M'], [8, '100M']] as const).map(([lg, l]) => (
+          <span key={l} style={{ left: at(lg) }}>{l}</span>
+        ))}
+      </div>
+      <div className="x-title with-y">Spins played (log scale)</div>
       <figcaption>
         <span><i className="key run-0-bg" /> Low σ = 5 <i className="key run-1-bg" /> Medium σ = 15 <i className="key run-2-bg" /> High σ = 30</span>
-        <span>Dashed: 2.5%</span>
       </figcaption>
     </figure>
   )
@@ -59,9 +104,16 @@ function Convergence() {
   const y = (r: number) => H - (Math.min(r, YMAX) / YMAX) * H
   return (
     <figure className="sim">
-      <div className="chart-plot">
+      <h4 className="chart-title">Average return so far, for {PLAYERS} players spinning the toy machine</h4>
+      <p className="chart-sub">Early on it jumps around a lot. The more spins, the closer every player gets to 96%.</p>
+      <div className="y-title">RTP so far (%)</div>
+      <div className="chart-plot with-y">
+        {[0, 0.5, 1, 1.5, 2, 2.5].map((r) => (
+          <span key={r} className="y-tick" style={{ top: `${(y(r) / H) * 100}%` }}>{r * 100}%</span>
+        ))}
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img"
           aria-label={`Running return of ${PLAYERS} simulated players converging to 96% over ${SPINS.toLocaleString()} spins`}>
+          {[0.5, 1, 1.5, 2, 2.5].map((r) => <line key={r} x1="0" x2={W} y1={y(r)} y2={y(r)} className="grid" />)}
           <line x1="0" x2={W} y1={y(RTP)} y2={y(RTP)} className="target" />
           {runs.map((r, i) => (
             <path key={i} className={`run run-${i}`} d={'M' + r.map(([n, v]) => `${x(n).toFixed(1)},${y(v).toFixed(1)}`).join('L')} />
@@ -69,7 +121,8 @@ function Convergence() {
         </svg>
         <span className="target-label">96%</span>
       </div>
-      <div className="sim-axis"><span>1 spin</span><span>100</span><span>10K</span><span>1M spins</span></div>
+      <div className="sim-axis with-y"><span>1 spin</span><span>100</span><span>10K</span><span>1M spins</span></div>
+      <div className="x-title with-y">Spins played (log scale)</div>
       <figcaption>
         <span>{PLAYERS} players, {SPINS.toLocaleString()} spins each (log scale). Every line ends near 96%.</span>
         <button className="button" onClick={() => setRuns(Array.from({ length: PLAYERS }, () => simulate(SPINS)))}>Run again</button>
@@ -94,6 +147,8 @@ export default function SlotPage() {
           </p>
         </header>
 
+        <SlotGame />
+
         <section>
           <h2>1. Return to player</h2>
           <p>
@@ -104,7 +159,6 @@ export default function SlotPage() {
           <p className="muted">
             Ω is every possible outcome of a spin, <i>p(o)</i> its probability, <i>w(o)</i> what it pays,
             and <i>B</i> the bet. The outcomes must not overlap, and together they must cover every spin.
-            A bonus round is just one more outcome: its payout is the expected total win of the bonus.
           </p>
 
           <h3 className="sub">A worked example</h3>
@@ -172,23 +226,34 @@ export default function SlotPage() {
             Same 96% either way. What changes is how long it takes to get there, and that depends on σ.
           </p>
 
-          <h3 className="sub">What this means for the operator</h3>
+          <h3 className="sub">The operator's question: when is the game safe?</h3>
           <p>
-            On the operator's side, we keep 4% of everything bet on average, but we can still be down
-            after <i>N</i> spins:
+            Here's the problem we're solving. As the operator, we know the game keeps 4% of every bet on
+            average. But that's only on average. If a few players hit big wins early, the game can lose
+            money for a while, even though it's priced right. So the real question is: <strong>how many
+            spins does the game need before we can be confident it's making money?</strong>
           </p>
+          <p>
+            The answer depends on two things: how much the game keeps (4%), and how much the results
+            swing around (σ). The bigger the swings, the longer we have to wait.
+          </p>
+          <p>In maths terms, the chance we're still down after <i>N</i> spins is:</p>
           <M ml={OP_ML} />
           <p>
-            The edge grows with <i>N</i> but the noise only grows with √<i>N</i>, so we always get there
-            in the end. To be 97.5% sure we're ahead, we need
+            Our 4% edge adds up with every spin, while the swings grow more slowly (with √<i>N</i>), so
+            the edge always wins in the end. We call the game safe once there's only a 2.5% chance we're
+            down. That's the same 1.96 as the 95% band above, just looking at the losing side. It
+            happens once:
           </p>
           <M ml={N_ML} />
-          <p>
-            So as an operator, if we don't expect a lot of people to play this game, we shouldn't let
-            volatility get too high. Otherwise a couple of big hits can keep the game in the red for
-            months, even though the maths is right.
-          </p>
+          <p>Plug in a low, medium and high σ and you get this:</p>
           <OperatorRisk />
+          <p>
+            Same 96% game, but the high-volatility one needs about 36× more play than the low one
+            before it's safe. So as an operator, if we don't expect a lot of people to play this game,
+            we shouldn't let volatility get too high. Otherwise a couple of big hits can keep the game
+            in the red for months, even though the maths is right.
+          </p>
 
           <h3 className="sub">Picking σ from the play we expect</h3>
           <p>Flip the formula around and we get the highest σ we can afford for the play we expect:</p>
@@ -243,17 +308,190 @@ export default function SlotPage() {
             a <em>max win cap</em>: it puts a ceiling on how big the rarest wins can get.
           </p>
           <p>
-            <strong>For this game:</strong> I'm designing for modest traffic, so medium volatility and a
+            <strong>For this game:</strong> I'm designing for modest traffic, so a calm-to-medium volatility (σ ≈ 5.3, see section 5) and a
             max win of 1,000× the bet.
           </p>
         </section>
 
-        <section className="next">
-          <h2>Coming next</h2>
-          <p className="muted">
-            The real game: a retro-styled 5-reel slot with wilds and free spins, its reel strips and
-            paytable, an exact RTP from enumerating every reel stop, and a simulation of millions of
-            spins to check it.
+        <section>
+          <h2>4. Bonus rounds</h2>
+          <p>
+            Some spins land 3 or more of a special symbol, a <em>scatter</em>. It counts anywhere on the
+            screen, not just on a line. That sends the player into a bonus round, for example {FS.n} free
+            spins. The way I see it, a bonus round is just the same machine with a new set of reel strips.
+            Those strips have more high symbols and wilds, so free spins pay more than normal spins.
+          </p>
+          <p>
+            So how do we fit something this complicated into our simple probability × pays table? We
+            treat the whole bonus as one single outcome. We only need two numbers: how often it
+            triggers, and how much it pays on average when it does.
+          </p>
+          <table className="paytable">
+            <thead><tr><th>Outcome</th><th>Probability p(o)</th><th>Pays w(o)</th><th>p(o) · w(o)</th></tr></thead>
+            <tbody>
+              <tr><td>All base game line wins</td><td>…</td><td>…</td><td>{(RTP - BONUS_RTP).toFixed(3)}</td></tr>
+              <tr><td>Bonus triggered</td><td>1 in {FS.oneIn}</td><td>{BONUS_EV} on average</td><td>{BONUS_RTP.toFixed(3)}</td></tr>
+            </tbody>
+            <tfoot><tr><td colSpan={3}>RTP</td><td>{RTP.toFixed(3)} = {pct(RTP, 0)}</td></tr></tfoot>
+          </table>
+          <p>
+            Using the average is fine here. If the bonus pays {BONUS_EV} on average, then over millions of
+            spins it's the same as paying exactly {BONUS_EV} every time it triggers. That's the law of large
+            numbers from section 2 again. So the RTP is simply the base game plus the bonus:
+          </p>
+          <M ml={TOTAL_ML} />
+
+          <h3 className="sub">How much the bonus pays on average</h3>
+          <p>
+            The bonus is its own small machine, so it has its own probability × pays table. On the bonus
+            reel strips, an average free spin pays {FS.mu}× the bet. On top of that, every win in the bonus
+            is multiplied by <i>m</i>: with {FS.m}×, a win that normally pays 10 pays 30. So for <i>n</i> free
+            spins:
+          </p>
+          <M ml={BONUS_ML} />
+          <p>
+            {FS.n} free spins × {FS.m} × {FS.mu} = <strong>{BONUS_EV}</strong>. That's the {BONUS_EV} in the table:
+            it's still a payout, just an average one. The bonus row then adds 1/{FS.oneIn} × {BONUS_EV}
+            {' '}= {BONUS_RTP.toFixed(2)} to the RTP, so the base game only needs to return {pct(RTP - BONUS_RTP, 0)} to
+            land on 96% overall.
+          </p>
+
+          <h3 className="sub">Where 1 in {FS.oneIn} and {BONUS_EV} come from</h3>
+          <p>These numbers aren't random. I start from how I want the game to feel, and work backwards:</p>
+          <ul className="steps">
+            <li>
+              <strong>How often should the bonus hit?</strong> Players expect it roughly every 100 to 250
+              spins. I pick 1 in {FS.oneIn}, then put just enough scatters on the reel strips to get there.
+            </li>
+            <li>
+              <strong>How much of the 96% should the bonus carry?</strong> Usually 25% to 40%. I
+              pick {pct(BONUS_RTP, 0)}.
+            </li>
+            <li>
+              <strong>That fixes the average bonus:</strong> {BONUS_RTP.toFixed(2)} × {FS.oneIn} = {BONUS_EV} bets.
+              Then I tune the number of free spins, the multiplier and the bonus reel strips until it
+              averages {BONUS_EV}.
+            </li>
+            <li>
+              <strong>The base game gets the rest:</strong> {pct(RTP - BONUS_RTP, 0)}.
+            </li>
+          </ul>
+
+          <h3 className="sub">Retriggers</h3>
+          <p>
+            Sometimes the scatters land again during the free spins, and the player gets {FS.n} more. So how
+            many free spins should we expect in total? Each spin has a small chance <i>r</i> of adding <i>n</i>{" "}
+            more, and those extra spins can retrigger too. Written out, the expected number of free
+            spins <i>S</i> is:
+          </p>
+          <M ml={RETRIG_ML} />
+          <p>
+            With r = 1/{FS.oneIn}, that's {RETRIG_SPINS.toFixed(1)} spins on average instead of {FS.n}, so the bonus pays
+            a bit more than {BONUS_EV}. It only works if <i>n × r</i> is below 1. If each spin added one or more
+            new spins on average, the bonus would keep going forever.
+          </p>
+
+          <h3 className="sub">Why the bonus matters for σ</h3>
+          <p>
+            The average is all we need for the RTP, but not for volatility. The bonus is the rare-but-big
+            event from section 3: it hits once every {FS.oneIn} spins and pays {BONUS_EV} on average, and a lot
+            more when the multiplier and retriggers stack up. So it's usually where most of a game's
+            volatility comes from. For a calmer game, I make the bonus trigger more often and pay less.
+            For a wilder one, rarer and bigger.
+          </p>
+        </section>
+
+        <section>
+          <h2>5. The real game: Neon 7s</h2>
+          <p>
+            Everything above, put together. Neon 7s is a 5-reel, 3-row slot with {LINES} paylines, wilds,
+            and free spins. You can play it at the top of this page. Here's how its 96% is built.
+          </p>
+
+          <h3 className="sub">The reel strips</h3>
+          <p>
+            Each reel is a strip of {BASE_STRIPS[0].length} symbols. This table is really the whole design: how
+            many of each symbol sits on each reel. Wilds only go on reels 2 to 4, scatters only on reels
+            1, 3 and 5. The free spins use their own, richer strips.
+          </p>
+          <div className="strips">
+            {([['Base game', BASE_COUNTS], ['Free spins', BONUS_COUNTS]] as const).map(([title, counts]) => (
+              <table key={title} className="paytable">
+                <thead><tr><th>{title}</th>{counts.map((_, i) => <th key={i}>Reel {i + 1}</th>)}</tr></thead>
+                <tbody>
+                  {SYMBOLS.map((s) => (
+                    <tr key={s}><td>{NAME[s]}</td>{counts.map((c, i) => <td key={i}>{c[s] ?? '–'}</td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+            ))}
+          </div>
+
+          <h3 className="sub">The exact RTP of the line wins</h3>
+          <p>
+            Every payline looks at one random stop on each reel, so every line has the same odds. That
+            means one line's average pay is the game's RTP from line wins. For a symbol, call <i>p₁</i> the
+            chance reel 1 shows it, and <i>q₂</i> to <i>q₅</i> the chance the other reels show it or a wild.
+            Wins count from the left, so:
+          </p>
+          <M ml={LINE_ML} />
+          <p>Multiply each by the paytable (in line bets) and add up over the 8 symbols:</p>
+          <table className="paytable">
+            <thead><tr><th>Symbol</th><th>3 pays</th><th>4 pays</th><th>5 pays</th><th>Adds to RTP</th></tr></thead>
+            <tbody>
+              {LINE_ROWS.map((r) => (
+                <tr key={r.symbol}><td>{NAME[r.symbol]}</td>{PAYTABLE[r.symbol].map((p, k) => <td key={k}>{p}</td>)}<td>{pct(r.rtp, 2)}</td></tr>
+              ))}
+            </tbody>
+            <tfoot><tr><td colSpan={4}>Base game line wins</td><td>{pct(EX.base, 2)}</td></tr></tfoot>
+          </table>
+
+          <h3 className="sub">The bonus</h3>
+          <p>
+            A scatter shows on a reel with probability 3 × (scatters on the strip) ÷ 40, because there are
+            3 rows. The bonus needs all three, so it triggers with
+            probability {TRIGGER_PARTS} = <strong>1 in {(1 / EX.trigger).toFixed(1)}</strong>.
+          </p>
+          <p>
+            On the free-spin strips an average spin pays {(EX.perFreeSpin / BONUS.multiplier).toFixed(2)}× the bet,
+            so {EX.perFreeSpin.toFixed(2)}× with the {BONUS.multiplier}× multiplier. Retriggers happen 1 in {(1 / EX.retrigger).toFixed(0)} free
+            spins, so we expect {EX.expectedSpins.toFixed(2)} spins instead of {BONUS.spins}. That makes the bonus
+            pay {EX.bonusAverage.toFixed(1)} bets on average.
+          </p>
+          <table className="paytable">
+            <thead><tr><th>Outcome</th><th>Probability p(o)</th><th>Pays w(o)</th><th>p(o) · w(o)</th></tr></thead>
+            <tbody>
+              <tr><td>All base game line wins</td><td>…</td><td>…</td><td>{EX.base.toFixed(4)}</td></tr>
+              <tr><td>Bonus triggered</td><td>1 in {(1 / EX.trigger).toFixed(1)}</td><td>{EX.bonusAverage.toFixed(1)} on average</td><td>{EX.bonus.toFixed(4)}</td></tr>
+            </tbody>
+            <tfoot><tr><td colSpan={3}>RTP</td><td>{EX.total.toFixed(4)} = {pct(EX.total, 2)}</td></tr></tfoot>
+          </table>
+
+          <h3 className="sub">Checking it: {SIM.spins.toLocaleString()} spins</h3>
+          <p>
+            The exact numbers come from the formulas. To check the game code really does what the maths
+            says, I ran the actual game {SIM.spins.toLocaleString()} times:
+          </p>
+          <table className="paytable">
+            <thead><tr><th></th><th>Exact</th><th>Simulated</th></tr></thead>
+            <tbody>
+              <tr><td>RTP</td><td>{pct(EX.total, 2)}</td><td>{pct(SIM.rtp, 2)}</td></tr>
+              <tr><td>Bonus triggers</td><td>1 in {(1 / EX.trigger).toFixed(1)}</td><td>1 in {(1 / SIM.triggerRate).toFixed(1)}</td></tr>
+              <tr><td>Hit frequency (any win)</td><td>–</td><td>{pct(SIM.hitRate)}</td></tr>
+              <tr><td>σ per spin (volatility)</td><td>–</td><td>{SIM.sigma.toFixed(2)}</td></tr>
+              <tr><td>Times the {MAX_WIN.toLocaleString()}× cap was hit</td><td>–</td><td>{SIM.capped}</td></tr>
+            </tbody>
+          </table>
+          <p>
+            With σ = {SIM.sigma.toFixed(1)}, {SIM.spins.toLocaleString()} spins should land within
+            ±{pct((3 * SIM.sigma) / Math.sqrt(SIM.spins), 2)} of the exact RTP almost every time, and it does. Hit frequency
+            and σ can't be read off the formulas easily, because the 20 lines share the same reels, so
+            the simulation is how we measure them.
+          </p>
+          <p>
+            <strong>Volatility:</strong> σ ≈ {SIM.sigma.toFixed(1)} is on the calm side. From section 3, the game is safe
+            for the operator after about (49 × {SIM.sigma.toFixed(1)})² ≈ {Math.round((49 * SIM.sigma) ** 2 / 1000)}K spins, which
+            fits a game with modest traffic.
           </p>
         </section>
       </main>

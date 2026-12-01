@@ -28,5 +28,24 @@
 .sim figcaption { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; font-size: 0.85rem; color: var(--muted); }
 .sim .button { margin: 0; border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 
+.chart-title { margin: 0 0 4px; font-size: 1rem; }
+.chart-sub { margin: 0 0 16px; font-size: 0.85rem; color: var(--muted); }
+.target-label.op { top: calc(260px * (1 - 0.025 / 0.5) - 20px); }
+.safe-dot { position: absolute; width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%, -50%); border: 2px solid var(--surface); }
+.safe-dot b { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 0.75rem; color: var(--text); white-space: nowrap; }
+.sim-axis.abs { position: relative; height: 1.2em; }
+.sim-axis.abs span { position: absolute; transform: translateX(-50%); }
+.sim-axis.abs span:first-child { transform: none; }
+.sim-axis.abs span:last-child { transform: translateX(-100%); }
+
+.with-y { margin-left: 40px; }
+.y-tick { position: absolute; left: -40px; width: 34px; text-align: right; transform: translateY(-50%); font-size: 0.7rem; color: var(--muted); }
+.y-title { margin: 8px 0 10px; font-size: 0.75rem; color: var(--muted); }
+.x-title { text-align: center; margin-top: 6px; font-size: 0.75rem; color: var(--muted); }
+.sim .grid { stroke: var(--border); vector-effect: non-scaling-stroke; }
+
 .next { border-top: 1px solid var(--border); }
 .paytable tr.current td { color: var(--accent); }
+.steps li { margin-bottom: 10px; max-width: 700px; }
+.strips { display: grid; gap: 16px; }
+.strips .paytable { margin: 0; font-size: 0.85rem; }

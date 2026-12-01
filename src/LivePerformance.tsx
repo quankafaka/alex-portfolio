@@ -31,7 +31,6 @@ function Chart({ series, bets }: { series: Stats['series']; bets: number }) {
   return (
     <figure className="chart">
       <div className="chart-plot">
-      <div className="chart-axis"><span>{cad(max)}</span><span>{cad(min)}</span></div>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img"
         aria-label={`Cumulative profit over ${bets.toLocaleString()} settled bets`}>
         <defs>

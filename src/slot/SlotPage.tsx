@@ -617,7 +617,7 @@ export default function SlotPage() {
         </section>
 
         <section className="next">
-          <h2>Next: is a bonus worth it?</h2>
+          <h2>Next: deposit bonus valuation, GGR and NGR simulation</h2>
           <p>
             Operators give bonuses like "deposit $100, get 10 free spins" to get players in. The bonus
             costs money, so is it worth it? I simulated 100,000 players on Neon 7s for 90 days, with and

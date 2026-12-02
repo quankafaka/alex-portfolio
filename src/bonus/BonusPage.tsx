@@ -139,7 +139,9 @@ export default function BonusPage() {
               <tr><td>Players</td><td>{A.players.toLocaleString()} with the bonus, followed for {A.days} days from their first deposit</td></tr>
               <tr><td>Player types</td><td>{pct(casual.share)} {casual.name}: {usd(casual.deposit)} deposits, {usd(casual.bet)} bets · {pct(high.share)} {high.name}: {usd(high.deposit)} deposits, {usd(high.bet)} bets</td></tr>
               <tr><td>Bonus hunters</td><td>{pct(A.hunters)} play only until the rollover is done, withdraw everything and leave</td></tr>
-              <tr><td>How often they play</td><td>{A.sessions_per_week[0]} to {A.sessions_per_week[1]} sessions a week, {A.session_spins[0]} to {A.session_spins[1]} spins each</td></tr>
+              <tr><td>How often they play</td><td>They start at {A.sessions_per_week[0]} to {A.sessions_per_week[1]} sessions a week, {A.session_spins[0]} to {A.session_spins[1]} spins each</td></tr>
+              <tr><td>Playing becomes a habit</td><td>Their rate goes up {pct(A.play_rate_growth)} for every session they play (after 10 sessions they play {(1 + 10 * A.play_rate_growth).toFixed(1)}× as often), up to once a day</td></tr>
+              <tr><td>The bonus gets them going</td><td>Bonus players start at {A.bonus_play_boost}× their normal rate, since they're incentivized to play</td></tr>
               <tr><td>When they cash out</td><td>When their balance reaches a goal (below). Never during a rollover.</td></tr>
               <tr><td>Depositing again</td><td>After going broke or cashing out: {pct(A.redeposit_first)} chance, then ×{A.redeposit_decay} each time ({pct(A.redeposit_first)}, {pct(A.redeposit_first * A.redeposit_decay)}, {pct(A.redeposit_first * A.redeposit_decay ** 2)}…). Otherwise they leave.</td></tr>
               <tr><td>Effect of the bonus</td><td>It brings in {pct(A.lift)} more first deposits than no bonus</td></tr>
@@ -217,9 +219,15 @@ export default function BonusPage() {
         <section>
           <h2>5. So is it worth it?</h2>
           <p>
-            Per player, the bonus costs about {usd(O.ngr_per_player - W.ngr_per_player)}: NGR per player is {usd2(W.ngr_per_player)} with the bonus
+            Per player, the bonus reduces NGR by about {usd(O.ngr_per_player - W.ngr_per_player)}: NGR per player is {usd2(W.ngr_per_player)} with the bonus
             against {usd2(O.ngr_per_player)} without. But it brings in more players, and with {pct(A.lift)} more
             depositors the operator ends up with <strong>{usd(lift)} more NGR</strong> ({pct(lift / O.ngr, 1)}).
+          </p>
+          <p>
+            Part of the bonus cost comes back on its own: bonus players start out playing more often, and
+            since playing more makes them play even more, they get through their deposits and redeposit
+            sooner. That's why NGR per player only drops by about {usd(O.ngr_per_player - W.ngr_per_player)}, even though the bonus
+            costs about {usd(W.bonus_cost / W.players)} per player.
           </p>
           <p>
             The number that really matters is the <strong>break-even lift</strong>: the bonus pays for itself if it

@@ -75,14 +75,14 @@ deposit: they bet their 100 again and again, and 4% of every bet adds up.
 [`bonus.py`](bonus.py) asks whether "Deposit $100, get 10 free spins" is worth it for the operator.
 It follows 100,000 players from their first deposit for 90 days, once with the bonus and once
 without (20% fewer depositors), and tracks GGR and NGR every day. Every session is played spin by
-spin with `players.play`. All the assumptions (player types, win goals, redeposits, bonus hunters,
-the 2× (deposit + winnings) rollover) are at the top of the file. The write-up is on the website.
+spin with `players.play`. All the assumptions (player types, a play rate that grows with every session and starts higher
+with the bonus, win goals, redeposits, bonus hunters, the 2× (deposit + winnings) rollover) are at the top of the file. The write-up is on the website.
 
 ```
 $ python3 sim/bonus.py
- with bonus: 100,000 players  GGR $8,296,233  NGR $7,338,922  ($73.39/player)  bonus cost $957,311
-    without: 83,333 players  GGR $6,874,335  NGR $6,874,335  ($82.49/player)  bonus cost $0
-bonus adds $464,587 NGR; break-even lift +12.4%
+ with bonus: 100,000 players  GGR $8,785,584  NGR $7,828,273  ($78.28/player)  bonus cost $957,311
+    without: 83,333 players  GGR $7,121,304  NGR $7,121,304  ($85.46/player)  bonus cost $0
+bonus adds $706,969 NGR; break-even lift +9.2%
 ```
 
 ## Run it

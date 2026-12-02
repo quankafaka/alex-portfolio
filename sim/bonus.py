@@ -33,7 +33,9 @@ A = dict(
     hunters=0.10,  # take the bonus, play only until the rollover is done (or broke), withdraw, leave
     win_goal=dict(multiple=[1.5, 2, 3, 5, INF], share=[0.25, 0.35, 0.20, 0.10, 0.10]),  # x their deposit
     session_spins=(300, 1000),  # uniform, per session
-    sessions_per_week=(1, 3),  # uniform per player
+    sessions_per_week=(1, 3),  # starting rate, uniform per player
+    play_rate_growth=0.05,  # the rate grows 5% for every session played (habit), up to once a day
+    bonus_play_boost=1.5,  # bonus players start at 1.5x their normal rate: they're incentivized to play
     redeposit_first=0.40,  # chance of depositing again after going broke or cashing out
     redeposit_decay=0.7,  # each later redeposit is this much less likely
 )
@@ -49,7 +51,8 @@ def cohort(n, bonus, seed):
     bet = np.where(high, A["types"][1]["bet"], A["types"][0]["bet"])
     g = A["win_goal"]
     goal = rng.choice(g["multiple"], n, p=g["share"]) * dep  # cash out when the balance reaches this
-    p_session = rng.integers(A["sessions_per_week"][0], A["sessions_per_week"][1] + 1, n) / 7
+    rate0 = rng.integers(A["sessions_per_week"][0], A["sessions_per_week"][1] + 1, n) * (A["bonus_play_boost"] if bonus else 1)
+    sessions = np.zeros(n)  # sessions played so far
 
     balance = dep.copy()  # first deposit, day 1
     active = np.ones(n, bool)
@@ -78,7 +81,9 @@ def cohort(n, bonus, seed):
         active[i[~back]] = False
 
     for d in range(D):
+        p_session = np.minimum(rate0 * (1 + A["play_rate_growth"] * sessions), 7) / 7
         today = np.flatnonzero(active & ((d == 0) | (rng.random(n) < p_session)))
+        sessions[today] += 1
         if today.size == 0:
             continue
         nd = today[needs_deposit[today]]
@@ -117,7 +122,7 @@ def cohort(n, bonus, seed):
     day["ngr"] = day["ggr"] - day["bonus_cost"]
     # NGR is the operator's real money result: deposits - withdrawals - money still in accounts.
     assert np.isclose(day["ngr"].sum(), day["deposits"].sum() - day["withdrawals"].sum() - balance.sum())
-    return dict(day=day, player=dict(tot, W=W, hunter=hunter, high=high, redeposits=redeposits,
+    return dict(day=day, player=dict(tot, sessions=sessions, W=W, hunter=hunter, high=high, redeposits=redeposits,
                                      balance=balance, active=active, completed=bonus & (left_to_wager <= 0)))
 
 
@@ -142,7 +147,8 @@ def summary(c, n):
     return dict(players=n, ggr=d["ggr"].sum(), ngr=d["ngr"].sum(), bonus_cost=d["bonus_cost"].sum(),
                 deposits=d["deposits"].sum(), withdrawals=d["withdrawals"].sum(),
                 ngr_per_player=d["ngr"].sum() / n, active_at_end=float(p["active"].mean()),
-                redeposited=float((p["redeposits"] > 0).mean()), spins_per_player=float(p["spins"].mean()))
+                redeposited=float((p["redeposits"] > 0).mean()), spins_per_player=float(p["spins"].mean()),
+                sessions_per_player=float(p["sessions"].mean()))
 
 
 if __name__ == "__main__":

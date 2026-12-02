@@ -49,6 +49,7 @@ const VAR_ML = `<math display="block"><mtext>RTP share</mtext><mo>=</mo><mi>p</m
 
 const BONUS_ML = `<math display="block"><mi mathvariant="double-struck">E</mi><mo>[</mo><mtext>bonus win</mtext><mo>]</mo><mo>=</mo><mi>n</mi><mo>·</mo><mi>m</mi><mo>·</mo><msub><mi>μ</mi><mtext>bonus</mtext></msub></math>`
 const RETRIG_ML = `<math display="block"><mi mathvariant="double-struck">E</mi><mo>[</mo><mi>S</mi><mo>]</mo><mo>=</mo><mi>n</mi><mo>+</mo><mi>n</mi><mi>r</mi><mo>·</mo><mi mathvariant="double-struck">E</mi><mo>[</mo><mi>S</mi><mo>]</mo><mspace width="1em"/><mo>⇒</mo><mspace width="1em"/><mi mathvariant="double-struck">E</mi><mo>[</mo><mi>S</mi><mo>]</mo><mo>=</mo><mfrac><mi>n</mi><mrow><mn>1</mn><mo>−</mo><mi>n</mi><mi>r</mi></mrow></mfrac></math>`
+const SIGMA_SIM_ML = `<math display="block"><msup><mover><mi>σ</mi><mo>^</mo></mover><mn>2</mn></msup><mo>=</mo><mfrac><mn>1</mn><mi>n</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msubsup><mi>W</mi><mi>i</mi><mn>2</mn></msubsup><mo>−</mo><msup><mover><mtext>RTP</mtext><mo>^</mo></mover><mn>2</mn></msup></math>`
 const PICK_ML = `<math display="block"><mi mathvariant="double-struck">E</mi><mo>[</mo><mtext>pick win</mtext><mo>]</mo><mo>=</mo><mtext>number of picks</mtext><mo>×</mo><mfrac><mtext>sum of the prizes</mtext><mtext>number of prizes</mtext></mfrac></math>`
 const TOTAL_ML = `<math display="block"><mtext>RTP</mtext><mo>=</mo><msub><mtext>RTP</mtext><mtext>base</mtext></msub><mo>+</mo><mi>P</mi><mo>(</mo><mtext>trigger</mtext><mo>)</mo><mo>·</mo><mi mathvariant="double-struck">E</mi><mo>[</mo><mtext>bonus win</mtext><mo>]</mo></math>`
 
@@ -437,13 +438,13 @@ export default function SlotPage() {
             like any other number.
           </p>
 
-          <h3 className="sub">Why the bonus matters for σ</h3>
+          <h3 className="sub">Measuring σ: simulation</h3>
           <p>
-            The average is all we need for the RTP, but not for volatility. The bonus is the rare-but-big
-            event from section 3: it hits once every {FS.oneIn} spins and pays {BONUS_EV} on average, and a lot
-            more when the multiplier and retriggers stack up. So it's usually where most of a game's
-            volatility comes from. For a calmer game, I make the bonus trigger more often and pay less.
-            For a wilder one, rarer and bigger.
+            The RTP only needs averages, so the formulas give it exactly. σ needs the average of
+            the <em>squared</em> win, and that's much harder: the {LINES} lines share the same symbols,
+            retriggers make the bonus length random, and the {MAX_WIN.toLocaleString()}× cap cuts off the top. So
+            instead of a formula, I measure σ by playing the game a billion times (section 5). The bonus
+            is still where most of it comes from: it's the rare-but-big win from section 3.
           </p>
         </section>
 
@@ -559,6 +560,37 @@ export default function SlotPage() {
             about {Math.round(SIM.seconds)} seconds on my laptop. It reads the reel strips and paytable from this
             game's code, so both always play the same game. <a href={SIM_CODE} target="_blank" rel="noreferrer">The
             simulation code is on GitHub ↗</a>
+          </p>
+          <p>Each simulated spin works just like a real one:</p>
+          <ol className="sim-steps">
+            <li>
+              Each reel is a strip of {BASE_STRIPS[0].length} symbols. The computer draws a random number from 0
+              to {BASE_STRIPS[0].length - 1} for each reel, and that's the spot on the strip where the reel stops.
+            </li>
+            <li>That spot and the two symbols after it are what the reel shows, so we get the 5 × 3 screen.</li>
+            <li>It adds up the wins on the {LINES} lines.</li>
+            <li>If a bonus lands, it plays that too, with more random numbers.</li>
+          </ol>
+          <p>
+            Do that a billion times, add up everything won, divide by everything bet, and you get the RTP.
+          </p>
+          <p>
+            For σ, I also add up every win squared along the way. σ is how far a spin's win typically is
+            from the average, and it comes straight from those two totals, with <i>W<sub>i</sub></i> the win on
+            spin <i>i</i> in bets:
+          </p>
+          <M ml={SIGMA_SIM_ML} />
+          <p>
+            In words: the average of the squared wins, minus the average win squared. σ is the square
+            root of that. With a billion spins this gives σ = {SIM.sigma.toFixed(2)}. It only needs two running totals, so
+            the computer never has to keep a billion wins in memory.
+          </p>
+          <p>
+            To make it fast, the billion spins are split over the 8 cores of my laptop, and each core plays
+            its share 32,768 spins at a time using NumPy instead of one by one. The random numbers come from a formula and a
+            starting number called a seed, so anyone who runs the code with the same seed gets exactly the
+            same billion spins. The game at the top of the page uses the browser's secure random numbers
+            instead, so no one can predict a spin.
           </p>
           <table className="paytable">
             <thead><tr><th></th><th>Exact</th><th>Simulated</th></tr></thead>

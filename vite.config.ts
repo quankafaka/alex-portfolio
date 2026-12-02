@@ -7,10 +7,11 @@ export default defineConfig({
   plugins: [react()],
   build: {
     rollupOptions: {
-      // Two pages: the portfolio (/) and the slot machine write-up (/slot/)
+      // Pages: the portfolio (/), the slot machine write-up (/slot/) and bonus valuation (/bonus/)
       input: {
         main: resolve(__dirname, 'index.html'),
         slot: resolve(__dirname, 'slot/index.html'),
+        bonus: resolve(__dirname, 'bonus/index.html'),
       },
     },
   },

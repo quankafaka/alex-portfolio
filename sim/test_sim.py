@@ -1,6 +1,7 @@
 """Checks that the simulator plays the same game as the website. Run: python3 sim/test_sim.py"""
 import numpy as np
 
+import bonus
 import players
 import slot
 
@@ -58,6 +59,17 @@ def test_players_hold_matches_game_edge():
     hold = 1 - r["won"].sum() / r["wagered"].sum()
     se = 5.3 / r["wagered"].sum() ** 0.5
     assert abs(hold - (1 - EXACT["total"])) < 4 * se, (hold, 1 - EXACT["total"], se)
+
+
+
+def test_bonus_cohort_money_adds_up():
+    # cohort() asserts NGR == deposits - withdrawals - balances; check the bonus side too.
+    c = bonus.cohort(400, True, seed=4)
+    p, d = c["player"], c["day"]
+    assert np.isclose(d["bonus_cost"].sum(), p["W"].sum())
+    left = ~p["active"]
+    assert (p["balance"][left] < 5).all()  # players who left have less than one bet (max $5) in their account
+    assert (p["balance"][p["hunter"]] == 0).all() and not p["active"][p["hunter"]].any()
 
 
 if __name__ == "__main__":

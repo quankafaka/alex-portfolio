@@ -93,3 +93,21 @@
   .spin { flex: 1; }
   .reels { gap: 6px; padding: 6px; border-width: 3px; }
 }
+
+/* Pick game: covers the reels with three identical chests until one is opened. */
+.reels { position: relative; }
+.pick {
+  position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; gap: 12px; text-align: center;
+  background: rgba(22, 22, 22, 0.88); border-radius: 6px; color: var(--gold); letter-spacing: 0.15em;
+}
+.chests { display: grid; grid-template-columns: repeat(3, minmax(0, 120px)); gap: 12px; }
+.chests button {
+  aspect-ratio: 1; display: grid; place-items: center; padding: 8px; cursor: pointer; font: inherit;
+  background: var(--cream); border: 3px solid var(--gold); border-radius: 12px; color: var(--red);
+  font-size: clamp(0.6rem, 2.4vw, 0.85rem); letter-spacing: 0.05em;
+}
+.chests button:not(:disabled):hover { transform: translateY(-3px); box-shadow: 0 0 14px var(--gold); }
+.chests button.won { background: var(--gold); color: var(--ink); box-shadow: 0 0 18px var(--gold); }
+.chests button.missed { background: #cfc6ae; border-color: #8a7d6a; color: #6f6453; }
+.chests button:disabled { cursor: default; }
+.chests .sym { width: 80%; height: 80%; }

@@ -53,3 +53,6 @@
 .toggle button.on { background: var(--accent); color: #062b14; font-weight: 600; }
 .symcell { white-space: nowrap; }
 .symcell .sym { width: 24px; height: 24px; vertical-align: middle; margin-right: 6px; }
+.reel-preview { margin: 20px 0; }
+.reel-preview .slot.preview { max-width: 380px; margin: 0 auto; padding: 10px; }
+.reel-preview figcaption { margin-top: 8px; font-size: 0.85rem; color: var(--muted); text-align: center; }

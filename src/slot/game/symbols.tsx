@@ -88,6 +88,16 @@ const ART: Record<Sym, JSX.Element> = {
       <path d="M30 26 L24 36" stroke="#e8fdff" strokeWidth={3} strokeLinecap="round" />
     </>
   ),
+  CHEST: (
+    <>
+      <path d="M10 46 V34 Q10 16 50 16 Q90 16 90 34 V46 Z" fill="#c0703a" {...line} />
+      <rect x="10" y="46" width="80" height="38" rx="3" fill="#9a4f22" {...line} />
+      <path d="M26 18 V84 M74 18 V84" stroke="#f2c230" strokeWidth={7} />
+      <path d="M10 46 H90" {...line} />
+      <rect x="42" y="38" width="16" height="18" rx="3" fill="#f2c230" {...line} strokeWidth={3} />
+      <circle cx="50" cy="46" r="2.5" fill={INK} />
+    </>
+  ),
 }
 
 export const SymbolArt = ({ s }: { s: Sym }) => (

@@ -10,7 +10,8 @@ The player behaviour is deliberately simple for now, and every assumption is a p
   * max_spins    they stop after this many paid spins (session length)
   * cash_out_at  they stop as soon as their balance reaches this (None: never)
   * a player also stops when their balance is below one bet (busted)
-A bonus round, once triggered, is always played to the end.
+A bonus round, once triggered, is always played to the end. In the pick game the player opens
+one of 3 chests at random; the multiplier prize applies to their next paid spins, like in the game.
 
     python3 sim/players.py --players 100000 --deposit 100 --bet 1 --max-spins 1000 --cash-out-at 200
 """
@@ -38,6 +39,8 @@ def play(players, deposit=100.0, bet=1.0, max_spins=1000, cash_out_at=None, seed
     biggest = np.zeros(players)  # biggest single paid spin incl. its bonus, in bets
     free_left = np.zeros(players, dtype=np.int64)  # free spins still to play
     round_win = np.zeros(players)  # win so far on the current paid spin, in bets (for the cap)
+    boosted = np.zeros(players, dtype=np.int64)  # paid spins left with multiplied line wins
+    picks = np.zeros(players, dtype=np.int64)
 
     while True:
         in_bonus = free_left > 0
@@ -47,7 +50,7 @@ def play(players, deposit=100.0, bet=1.0, max_spins=1000, cash_out_at=None, seed
 
         i = np.flatnonzero(in_bonus)  # free spin, paid for by the spin that triggered it
         if i.size:
-            pay, retrig = slot.FREE.spin(rng, i.size)
+            pay, retrig, _ = slot.FREE.spin(rng, i.size)
             new = np.minimum(round_win[i] + pay * slot.MULTIPLIER, slot.MAX_WIN)
             prize = (new - round_win[i]) * bet[i]
             balance[i] += prize
@@ -58,20 +61,25 @@ def play(players, deposit=100.0, bet=1.0, max_spins=1000, cash_out_at=None, seed
 
         j = np.flatnonzero(wants)  # normal paid spin
         if j.size:
-            pay, trig = slot.BASE.spin(rng, j.size)
-            pay = np.minimum(pay, slot.MAX_WIN)
+            pay, trig, pick = slot.BASE.spin(rng, j.size)
+            pay = pay * np.where(boosted[j] > 0, slot.PICK["multiplier"], 1)
+            boosted[j] = np.maximum(boosted[j] - 1, 0)
+            prize = np.where(pick, rng.integers(0, 3, j.size), -1)
+            pay = np.minimum(pay + slot.PICK["cash"] * (prize == slot.CASH), slot.MAX_WIN)
+            boosted[j] += slot.PICK["multiplierSpins"] * (prize == slot.BOOST)
             balance[j] += (pay - 1) * bet[j]
             wagered[j] += bet[j]
             won[j] += pay * bet[j]
             spins[j] += 1
             round_win[j] = pay
-            free_left[j] = slot.FREE_SPINS * trig
+            free_left[j] = slot.FREE_SPINS * (trig.astype(np.int64) + (prize == slot.SPINS))
             bonuses[j] += trig
+            picks[j] += pick
 
         np.maximum(biggest, round_win, out=biggest)
 
     outcome = np.where(balance >= goal, "cashed out", np.where(balance < bet, "busted", "session over"))
-    return dict(deposit=deposit, bet=bet, balance=balance, spins=spins, bonuses=bonuses,
+    return dict(deposit=deposit, bet=bet, balance=balance, spins=spins, bonuses=bonuses, picks=picks,
                 wagered=wagered, won=won, biggest=biggest, outcome=outcome)
 
 
@@ -87,7 +95,7 @@ def summary(r):
     q = np.percentile(r["balance"], [10, 50, 90])
     lines += [
         f"final balance: 10th pct {q[0]:.2f} · median {q[1]:.2f} · 90th pct {q[2]:.2f}",
-        f"spins played: {r['spins'].sum():,} · bonuses: {r['bonuses'].sum():,} · biggest win {r['biggest'].max():.0f}× bet",
+        f"spins played: {r['spins'].sum():,} · free spins: {r['bonuses'].sum():,} · pick games: {r['picks'].sum():,} · biggest win {r['biggest'].max():.0f}× bet",
         f"operator GGR {ggr:,.2f} = {ggr / n:.2f} per player = {ggr / r['wagered'].sum():.2%} of wagers (game edge 4.00%)",
     ]
     return "\n".join(lines)

@@ -104,14 +104,15 @@ export default function App() {
               <span className="dates">Playable</span>
             </div>
             <p>
-              A retro 5-reel slot built from the maths up: reel strips and a paytable tuned to a 96%
+              A retro 5-reel slot with free spins and a pick game, built from the maths up: reel strips,
+              paytable and bonus prizes tuned to a 96%
               return to player, calculated exactly from the reel strips and checked by simulating
               1 billion spins.
             </p>
             <div className="stats">
               <div><strong>96.00%</strong><span>exact RTP</span></div>
               <div><strong>5×3</strong><span>reels, 20 lines</span></div>
-              <div><strong>1 in 132</strong><span>free spins bonus</span></div>
+              <div><strong>2</strong><span>bonus features</span></div>
               <div><strong>1B</strong><span>simulated spins</span></div>
             </div>
             <div className="row">

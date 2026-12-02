@@ -1,15 +1,16 @@
 // Retro slot: 5 reels × 3 rows, 20 paylines, wins left to right, wilds on reels 2–4,
-// scatters on reels 1, 3, 5 trigger free spins with their own reel strips and a multiplier.
+// scatters on reels 1, 3, 5 trigger free spins with their own reel strips and a multiplier,
+// chests on reels 2, 3, 4 trigger a pick game: open 1 of 3 hidden prizes.
 // Everything here is plain maths with no UI, so the page, the game and the checks share it.
 
-export const SYMBOLS = ['SEVEN', 'BAR', 'BELL', 'MELON', 'GRAPE', 'CHERRY', 'LEMON', 'ORANGE', 'WILD', 'SCATTER'] as const
+export const SYMBOLS = ['SEVEN', 'BAR', 'BELL', 'MELON', 'GRAPE', 'CHERRY', 'LEMON', 'ORANGE', 'WILD', 'SCATTER', 'CHEST'] as const
 export type Sym = (typeof SYMBOLS)[number]
 export const PAYING: Sym[] = ['SEVEN', 'BAR', 'BELL', 'MELON', 'GRAPE', 'CHERRY', 'LEMON', 'ORANGE']
 
 // Pays per line, in line bets, for 3 / 4 / 5 in a row from the left.
 export const PAYTABLE: Record<string, [number, number, number]> = {
   SEVEN: [100, 450, 1700],
-  BAR: [60, 225, 900],
+  BAR: [60, 226, 900],
   BELL: [35, 140, 450],
   MELON: [26, 70, 225],
   GRAPE: [20, 55, 180],
@@ -30,13 +31,19 @@ export const PAYLINES: number[][] = [
 export const BONUS = { spins: 10, multiplier: 3, scatterReels: [0, 2, 4] }
 export const MAX_WIN = 1000 // × total bet, per spin including a whole bonus round
 
-// How many of each symbol sits on each reel strip. Wilds only on reels 2–4, scatters only on 1, 3, 5.
+// Pick game: a chest on each of reels 2, 3 and 4 (anywhere on screen). Three identical chests hide
+// these prizes in a random order; the player opens one. Cash is in total bets.
+export const PICK = { reels: [1, 2, 3], cash: 45, multiplier: 5, multiplierSpins: 10 }
+export const PRIZES = ['cash', 'spins', 'multiplier'] as const
+export type Prize = (typeof PRIZES)[number]
+
+// How many of each symbol sits on each reel strip. Wilds and chests only on reels 2–4, scatters only on 1, 3, 5.
 type Counts = Partial<Record<Sym, number>>
 export const BASE_COUNTS: Counts[] = [
   { SEVEN: 2, BAR: 3, BELL: 4, MELON: 5, GRAPE: 5, CHERRY: 7, LEMON: 6, ORANGE: 5, SCATTER: 3 },
-  { SEVEN: 2, BAR: 3, BELL: 4, MELON: 5, GRAPE: 5, CHERRY: 7, LEMON: 6, ORANGE: 6, WILD: 2 },
-  { SEVEN: 2, BAR: 3, BELL: 4, MELON: 5, GRAPE: 5, CHERRY: 5, LEMON: 6, ORANGE: 6, WILD: 1, SCATTER: 3 },
-  { SEVEN: 2, BAR: 3, BELL: 4, MELON: 5, GRAPE: 5, CHERRY: 7, LEMON: 6, ORANGE: 6, WILD: 2 },
+  { SEVEN: 2, BAR: 3, BELL: 4, MELON: 5, GRAPE: 5, CHERRY: 7, LEMON: 5, ORANGE: 5, WILD: 2, CHEST: 2 },
+  { SEVEN: 2, BAR: 3, BELL: 4, MELON: 5, GRAPE: 5, CHERRY: 5, LEMON: 6, ORANGE: 5, WILD: 1, SCATTER: 2, CHEST: 2 },
+  { SEVEN: 2, BAR: 3, BELL: 4, MELON: 5, GRAPE: 5, CHERRY: 7, LEMON: 5, ORANGE: 5, WILD: 2, CHEST: 2 },
   { SEVEN: 2, BAR: 3, BELL: 4, MELON: 5, GRAPE: 5, CHERRY: 7, LEMON: 6, ORANGE: 6, SCATTER: 2 },
 ]
 export const BONUS_COUNTS: Counts[] = [
@@ -79,9 +86,9 @@ export function lineBreakdown(counts: Counts[]) {
 }
 export const lineRtp = (counts: Counts[]) => lineBreakdown(counts).reduce((a, r) => a + r.rtp, 0)
 
-// A scatter shows on a reel with probability 3k/L (they're spaced out, so at most one shows).
-export const triggerChance = (counts: Counts[]) =>
-  BONUS.scatterReels.reduce((a, i) => a * (3 * (counts[i].SCATTER ?? 0)) / len(counts[i]), 1)
+// A scatter (or chest) shows on a reel with probability 3k/L (they're spaced out, so at most one shows).
+export const triggerChance = (counts: Counts[], reels = BONUS.scatterReels, s: Sym = 'SCATTER') =>
+  reels.reduce((a, i) => a * (3 * (counts[i][s] ?? 0)) / len(counts[i]), 1)
 
 export function exactRtp() {
   const base = lineRtp(BASE_COUNTS)
@@ -91,7 +98,18 @@ export function exactRtp() {
   const expectedSpins = BONUS.spins / (1 - BONUS.spins * retrigger)
   // Wald's identity: the spin count is a stopping time, so E[total] = E[spins] × E[win per spin].
   const bonusAverage = expectedSpins * perFreeSpin
-  return { base, trigger, retrigger, perFreeSpin, expectedSpins, bonusAverage, bonus: trigger * bonusAverage, total: base + trigger * bonusAverage }
+  // Pick game: each prize is equally likely, so it pays the average of the three (pick 1 of 3).
+  // The multiplier prize is worth the extra line wins: spins × (m − 1) × the base line RTP.
+  const pickTrigger = triggerChance(BASE_COUNTS, PICK.reels, 'CHEST')
+  const prizeValue: Record<Prize, number> = {
+    cash: PICK.cash,
+    spins: bonusAverage,
+    multiplier: PICK.multiplierSpins * (PICK.multiplier - 1) * base,
+  }
+  const pickAverage = PRIZES.reduce((a, p) => a + prizeValue[p], 0) / PRIZES.length
+  const bonus = trigger * bonusAverage
+  const pick = pickTrigger * pickAverage
+  return { base, trigger, retrigger, perFreeSpin, expectedSpins, bonusAverage, bonus, pickTrigger, prizeValue, pickAverage, pick, total: base + bonus + pick }
 }
 
 // ---- playing one spin -----------------------------------------------------------------------
@@ -128,39 +146,64 @@ export function evaluate(grid: Grid) {
     if (count >= 3) wins.push({ line: l, symbol: first, count, pay: PAYTABLE[first][count - 3] / LINES })
   }
   const scatters = BONUS.scatterReels.filter((i) => grid[i].includes('SCATTER')).length
-  return { wins, pay: wins.reduce((a, w) => a + w.pay, 0), triggered: scatters === BONUS.scatterReels.length }
+  return {
+    wins,
+    pay: wins.reduce((a, w) => a + w.pay, 0),
+    triggered: scatters === BONUS.scatterReels.length,
+    pick: PICK.reels.every((i) => grid[i].includes('CHEST')),
+  }
 }
 
-// One paid spin, including the whole bonus round if it triggers. Returns its total win in bets.
+// Plays a free spins round on top of a spin's win so far; stops early at the max win.
+function freeSpinRound(rng: Rng, total: number) {
+  let left = BONUS.spins
+  let spins = 0
+  while (left > 0 && total < MAX_WIN) {
+    left--
+    spins++
+    const r = evaluate(spinGrid(BONUS_STRIPS, rng))
+    total += r.pay * BONUS.multiplier
+    if (r.triggered) left += BONUS.spins
+  }
+  return { total, spins }
+}
+
+// One paid spin, including its free spins and pick game. Returns its total win in bets.
+// For simulation only: the multiplier prize is paid here as the extra (m − 1) × line wins of the
+// next spins. On average and in distribution that's the same money the player gets in the real
+// game, where those spins are multiplied as they're played.
 export function playSpin(rng: Rng) {
   const base = evaluate(spinGrid(BASE_STRIPS, rng))
   let total = base.pay
   let freeSpins = 0
-  if (base.triggered) {
-    let left = BONUS.spins
-    while (left > 0 && total < MAX_WIN) {
-      left--
-      freeSpins++
-      const r = evaluate(spinGrid(BONUS_STRIPS, rng))
-      total += r.pay * BONUS.multiplier
-      if (r.triggered) left += BONUS.spins
-    }
+  let prize: Prize | null = null
+  if (base.triggered) ({ total, spins: freeSpins } = freeSpinRound(rng, total))
+  if (base.pick) {
+    prize = PRIZES[Math.floor(rng() * PRIZES.length)]
+    if (prize === 'cash') total += PICK.cash
+    else if (prize === 'spins') {
+      const r = freeSpinRound(rng, total)
+      total = r.total
+      freeSpins += r.spins
+    } else
+      for (let k = 0; k < PICK.multiplierSpins; k++) total += (PICK.multiplier - 1) * evaluate(spinGrid(BASE_STRIPS, rng)).pay
   }
-  return { win: Math.min(total, MAX_WIN), triggered: base.triggered, freeSpins, capped: total >= MAX_WIN }
+  return { win: Math.min(total, MAX_WIN), triggered: base.triggered, pick: prize, freeSpins, capped: total >= MAX_WIN }
 }
 
 export function simulate(spins: number, seed = 1) {
   const rng = seeded(seed)
-  let sum = 0, sumSq = 0, hits = 0, triggers = 0, capped = 0, biggest = 0
+  let sum = 0, sumSq = 0, hits = 0, triggers = 0, picks = 0, capped = 0, biggest = 0
   for (let i = 0; i < spins; i++) {
     const r = playSpin(rng)
     sum += r.win
     sumSq += r.win * r.win
     if (r.win > 0) hits++
     if (r.triggered) triggers++
+    if (r.pick) picks++
     if (r.capped) capped++
     if (r.win > biggest) biggest = r.win
   }
   const rtp = sum / spins
-  return { spins, rtp, sigma: Math.sqrt(sumSq / spins - rtp * rtp), hitRate: hits / spins, triggerRate: triggers / spins, capped, biggest }
+  return { spins, rtp, sigma: Math.sqrt(sumSq / spins - rtp * rtp), hitRate: hits / spins, triggerRate: triggers / spins, pickRate: picks / spins, capped, biggest }
 }

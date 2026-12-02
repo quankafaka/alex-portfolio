@@ -16,6 +16,7 @@ def test_rules():
     assert line("BAR", "SEVEN", "SEVEN", "SEVEN", "SEVEN") == 0  # must start on reel 1
     assert line("SEVEN", "WILD", "SEVEN", "WILD", "SEVEN") == 1700  # wilds complete the line
     assert line("CHERRY", "WILD", "SCATTER", "CHERRY", "CHERRY") == 0  # scatter breaks the line
+    assert line("CHERRY", "CHERRY", "CHEST", "CHERRY", "CHERRY") == 0  # so does a chest
 
 
 def test_exact_maths_matches_website():
@@ -23,14 +24,20 @@ def test_exact_maths_matches_website():
     assert abs(slot.exact_line_rtp(slot.FREE) * slot.MULTIPLIER - EXACT["perFreeSpin"]) < 1e-12
     trigger = np.prod([slot.BASE.scatter[r].mean() for r in slot.SCATTER_REELS])
     assert abs(trigger - EXACT["trigger"]) < 1e-15
+    pick = np.prod([slot.BASE.chest[r].mean() for r in slot.PICK["reels"]])
+    assert abs(pick - EXACT["pickTrigger"]) < 1e-15
 
 
 def test_simulated_rtp_matches_exact():
-    win, trig, free = slot.paid_spins(np.random.default_rng(7), 3_000_000)
+    win, trig, free, prize = slot.paid_spins(np.random.default_rng(7), 3_000_000)
     se = win.std() / len(win) ** 0.5
     assert abs(win.mean() - EXACT["total"]) < 4 * se, (win.mean(), EXACT["total"], se)
     assert win.max() <= slot.MAX_WIN
-    assert (free[~trig] == 0).all() and (free[trig] >= slot.FREE_SPINS).all()
+    got_spins = trig | (prize == slot.SPINS)
+    assert (free[~got_spins] == 0).all() and (free[got_spins] >= slot.FREE_SPINS).all()
+    picked = prize[prize >= 0]
+    assert abs(len(picked) / len(win) - EXACT["pickTrigger"]) < 4 * (EXACT["pickTrigger"] / len(win)) ** 0.5
+    assert np.allclose(np.bincount(picked) / len(picked), 1 / 3, atol=0.02)  # each prize equally likely
 
 
 def test_players_money_adds_up():
@@ -42,6 +49,15 @@ def test_players_money_adds_up():
     assert (r["balance"][busted] < r["bet"][busted]).all()
     assert (r["balance"][r["outcome"] == "cashed out"] >= 120).all()
     assert (r["balance"] >= 0).all()
+
+
+def test_players_hold_matches_game_edge():
+    # Players only stop on spin count, so every spin is a fair draw of the game: the operator
+    # should keep 1 - RTP of wagers, including multiplier prizes played out spin by spin.
+    r = players.play(50_000, deposit=1e9, bet=1.0, max_spins=400, seed=11)
+    hold = 1 - r["won"].sum() / r["wagered"].sum()
+    se = 5.3 / r["wagered"].sum() ** 0.5
+    assert abs(hold - (1 - EXACT["total"])) < 4 * se, (hold, 1 - EXACT["total"], se)
 
 
 if __name__ == "__main__":

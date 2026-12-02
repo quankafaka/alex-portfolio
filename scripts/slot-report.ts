@@ -11,7 +11,7 @@ console.log('base line RTP', pct(e.base))
 for (const r of lineBreakdown(BASE_COUNTS)) console.log('  ', r.symbol.padEnd(8), pct(r.rtp))
 console.log('trigger 1 in', (1 / e.trigger).toFixed(1), '| retrigger 1 in', (1 / e.retrigger).toFixed(1))
 console.log('per free spin', e.perFreeSpin.toFixed(3), '| expected spins', e.expectedSpins.toFixed(2), '| bonus average', e.bonusAverage.toFixed(2))
-console.log('bonus RTP', pct(e.bonus), '| TOTAL RTP', pct(e.total))
+console.log('bonus RTP', pct(e.bonus), '| pick 1 in', (1 / e.pickTrigger).toFixed(1), 'average', e.pickAverage.toFixed(2), 'RTP', pct(e.pick), '| TOTAL RTP', pct(e.total))
 
 const s = simulate(SPINS, 1)
 console.log(`simulated ${SPINS.toLocaleString()} spins:`, { rtp: pct(s.rtp), sigma: s.sigma.toFixed(2), hit: pct(s.hitRate), trigger1in: (1 / s.triggerRate).toFixed(1), capped: s.capped, biggest: s.biggest })

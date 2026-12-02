@@ -3,12 +3,12 @@ import { TOY, RTP, HIT, SIGMA, TOP_RTP, sigmaWithTop, simulate, pOperatorDown } 
 import SlotGame from './game/SlotGame'
 import { SymbolArt } from './game/symbols'
 import './game/slot-game.css'
-import { BASE_COUNTS, BASE_STRIPS, BONUS, BONUS_COUNTS, LINES, MAX_WIN, PAYTABLE, SYMBOLS, exactRtp, lineBreakdown } from './game/engine'
+import { BASE_COUNTS, BASE_STRIPS, BONUS, BONUS_COUNTS, LINES, MAX_WIN, PAYTABLE, PICK, PRIZES, SYMBOLS, exactRtp, lineBreakdown } from './game/engine'
 import type { Sym } from './game/engine'
 import PY from '../../sim/results/rtp_1e09_seed1.json'
 
 const SIM_CODE = 'https://github.com/quankafaka/alex-portfolio/tree/main/sim'
-const SIM = { spins: PY.spins, rtp: PY.rtp, sigma: PY.sigma, hitRate: PY.hit_rate, triggerRate: PY.trigger_rate, capped: PY.capped, seconds: PY.seconds }
+const SIM = { spins: PY.spins, rtp: PY.rtp, sigma: PY.sigma, hitRate: PY.hit_rate, triggerRate: PY.trigger_rate, pickRate: PY.pick_rate, capped: PY.capped, seconds: PY.seconds }
 
 const EX = exactRtp()
 const LINE_ROWS = lineBreakdown(BASE_COUNTS)
@@ -24,9 +24,16 @@ const S7_ROWS = [
 ]
 const NAME: Record<Sym, string> = {
   SEVEN: 'Seven', BAR: 'Bar', BELL: 'Bell', MELON: 'Melon', GRAPE: 'Grapes',
-  CHERRY: 'Cherry', LEMON: 'Lemon', ORANGE: 'Orange', WILD: 'Wild', SCATTER: 'Scatter',
+  CHERRY: 'Cherry', LEMON: 'Lemon', ORANGE: 'Orange', WILD: 'Wild', SCATTER: 'Scatter', CHEST: 'Chest',
 }
 const TRIGGER_PARTS = BONUS.scatterReels.map((i) => `(3 × ${BASE_COUNTS[i].SCATTER} ÷ 40)`).join(' × ')
+const PICK_PARTS = PICK.reels.map((i) => `(3 × ${BASE_COUNTS[i].CHEST} ÷ 40)`).join(' × ')
+const PRIZE_ROWS: Record<(typeof PRIZES)[number], [string, string]> = {
+  cash: [`${PICK.cash}× the bet`, 'paid straight away'],
+  spins: [`${BONUS.spins} free spins at ${BONUS.multiplier}×`, 'the same round as 3 scatters'],
+  multiplier: [`${PICK.multiplier}× line wins on the next ${PICK.multiplierSpins} spins`,
+    `${PICK.multiplierSpins} × (${PICK.multiplier} − 1) × ${EX.base.toFixed(3)} extra`],
+}
 const LINE_ML = `<math display="block"><mtable columnalign="left"><mtr><mtd><mi>P</mi><mo>(</mo><mtext>exactly 3</mtext><mo>)</mo><mo>=</mo><msub><mi>p</mi><mn>1</mn></msub><msub><mi>p</mi><mn>2</mn></msub><msub><mi>p</mi><mn>3</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mn>4</mn></msub><mo>)</mo></mtd></mtr><mtr><mtd><mi>P</mi><mo>(</mo><mtext>exactly 4</mtext><mo>)</mo><mo>=</mo><msub><mi>p</mi><mn>1</mn></msub><msub><mi>p</mi><mn>2</mn></msub><msub><mi>p</mi><mn>3</mn></msub><msub><mi>p</mi><mn>4</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mn>5</mn></msub><mo>)</mo></mtd></mtr><mtr><mtd><mi>P</mi><mo>(</mo><mtext>all 5</mtext><mo>)</mo><mo>=</mo><msub><mi>p</mi><mn>1</mn></msub><msub><mi>p</mi><mn>2</mn></msub><msub><mi>p</mi><mn>3</mn></msub><msub><mi>p</mi><mn>4</mn></msub><msub><mi>p</mi><mn>5</mn></msub></mtd></mtr></mtable></math>`
 
 // React 18's types have no MathML tags; these strings are our own static markup.
@@ -42,6 +49,7 @@ const VAR_ML = `<math display="block"><mtext>RTP share</mtext><mo>=</mo><mi>p</m
 
 const BONUS_ML = `<math display="block"><mi mathvariant="double-struck">E</mi><mo>[</mo><mtext>bonus win</mtext><mo>]</mo><mo>=</mo><mi>n</mi><mo>·</mo><mi>m</mi><mo>·</mo><msub><mi>μ</mi><mtext>bonus</mtext></msub></math>`
 const RETRIG_ML = `<math display="block"><mi mathvariant="double-struck">E</mi><mo>[</mo><mi>S</mi><mo>]</mo><mo>=</mo><mi>n</mi><mo>+</mo><mi>n</mi><mi>r</mi><mo>·</mo><mi mathvariant="double-struck">E</mi><mo>[</mo><mi>S</mi><mo>]</mo><mspace width="1em"/><mo>⇒</mo><mspace width="1em"/><mi mathvariant="double-struck">E</mi><mo>[</mo><mi>S</mi><mo>]</mo><mo>=</mo><mfrac><mi>n</mi><mrow><mn>1</mn><mo>−</mo><mi>n</mi><mi>r</mi></mrow></mfrac></math>`
+const PICK_ML = `<math display="block"><mi mathvariant="double-struck">E</mi><mo>[</mo><mtext>pick win</mtext><mo>]</mo><mo>=</mo><mtext>number of picks</mtext><mo>×</mo><mfrac><mtext>sum of the prizes</mtext><mtext>number of prizes</mtext></mfrac></math>`
 const TOTAL_ML = `<math display="block"><mtext>RTP</mtext><mo>=</mo><msub><mtext>RTP</mtext><mtext>base</mtext></msub><mo>+</mo><mi>P</mi><mo>(</mo><mtext>trigger</mtext><mo>)</mo><mo>·</mo><mi mathvariant="double-struck">E</mi><mo>[</mo><mtext>bonus win</mtext><mo>]</mo></math>`
 
 // Bonus example: 10 free spins, 3× multiplier, 1.5 bets average per free spin, triggers 1 in 150.
@@ -49,6 +57,32 @@ const FS = { n: 10, m: 3, mu: 1.5, oneIn: 150 }
 const BONUS_EV = FS.n * FS.m * FS.mu
 const BONUS_RTP = BONUS_EV / FS.oneIn
 const RETRIG_SPINS = FS.n / (1 - FS.n / FS.oneIn) // retrigger chance per free spin = trigger chance
+
+// Static screens for section 4: a spin that starts each bonus, with the trigger symbols lit.
+const SCATTER_SPIN: Sym[][] = [
+  ['CHERRY', 'SCATTER', 'LEMON'], ['BELL', 'GRAPE', 'WILD'], ['SCATTER', 'ORANGE', 'MELON'],
+  ['LEMON', 'BAR', 'CHERRY'], ['GRAPE', 'CHERRY', 'SCATTER'],
+]
+const CHEST_SPIN: Sym[][] = [
+  ['ORANGE', 'BELL', 'CHERRY'], ['CHEST', 'LEMON', 'GRAPE'], ['MELON', 'CHEST', 'BAR'],
+  ['CHERRY', 'GRAPE', 'CHEST'], ['LEMON', 'SEVEN', 'ORANGE'],
+]
+function ReelPreview({ grid, lit, caption }: { grid: Sym[][]; lit: Sym; caption: string }) {
+  return (
+    <figure className="reel-preview">
+      <div className="slot preview">
+        <div className="reels">
+          {grid.map((col, r) => (
+            <div key={r} className="reel">
+              {col.map((s, i) => <div key={i} className={`cell${s === lit ? ' lit' : ''}`}><SymbolArt s={s} /></div>)}
+            </div>
+          ))}
+        </div>
+      </div>
+      <figcaption>{caption}</figcaption>
+    </figure>
+  )
+}
 
 const VOLS = [
   { label: 'Low', sigma: 5 },
@@ -335,6 +369,8 @@ export default function SlotPage() {
             spins. The way I see it, a bonus round is just the same machine with a new set of reel strips.
             Those strips have more high symbols and wilds, so free spins pay more than normal spins.
           </p>
+          <ReelPreview grid={SCATTER_SPIN} lit="SCATTER"
+            caption={`A scatter on reels 1, 3 and 5, anywhere on screen: ${BONUS.spins} free spins at ${BONUS.multiplier}×.`} />
           <p>
             So how do we fit something this complicated into our simple probability × pays table? We
             treat the whole bonus as one single outcome. We only need two numbers: how often it
@@ -384,6 +420,23 @@ export default function SlotPage() {
             new spins on average, the bonus would keep going forever.
           </p>
 
+          <h3 className="sub">Pick games</h3>
+          <p>
+            In a pick game, the player gets a few boxes that all look the same, and each one hides a
+            prize. They open one (or more) and win what's inside. Since the prizes get shuffled every
+            time, it doesn't matter which box they open: every prize has the same chance.
+          </p>
+          <ReelPreview grid={CHEST_SPIN} lit="CHEST"
+            caption="A chest on reels 2, 3 and 4: pick 1 of 3 hidden prizes." />
+          <p>So the average win is just:</p>
+          <M ml={PICK_ML} />
+          <p>
+            For example, pick 1 of 3 boxes hiding 10, 20 and 60 bets: on average that's (10 + 20 + 60) ÷ 3
+            = 30 bets. Pick 2 of them and it's 2 × 30 = 60. The prizes don't even have to be cash. A prize
+            can be a free spins round, which is worth its own average from above, so it goes into the sum
+            like any other number.
+          </p>
+
           <h3 className="sub">Why the bonus matters for σ</h3>
           <p>
             The average is all we need for the RTP, but not for volatility. The bonus is the rare-but-big
@@ -398,14 +451,14 @@ export default function SlotPage() {
           <h2>5. The real game: Neon 7s</h2>
           <p>
             Everything above, put together. Neon 7s is a 5-reel, 3-row slot with {LINES} paylines, wilds,
-            and free spins. You can play it at the top of this page. Here's how its 96% is built.
+            free spins and a pick game. You can play it at the top of this page. Here's how its 96% is built.
           </p>
 
           <h3 className="sub">The reel strips</h3>
           <p>
             Each reel is a strip of {BASE_STRIPS[0].length} symbols. This table is really the whole design: how
-            many of each symbol sits on each reel. Wilds only go on reels 2 to 4, scatters only on reels
-            1, 3 and 5. The free spins use their own, richer strips.
+            many of each symbol sits on each reel. Wilds and chests only go on reels 2 to 4, scatters only on
+            reels 1, 3 and 5. The free spins use their own, richer strips, with no chests.
           </p>
           <Strips />
 
@@ -455,7 +508,7 @@ export default function SlotPage() {
             <tfoot><tr><td colSpan={4}>Base game line wins</td><td>{pct(EX.base, 2)}</td></tr></tfoot>
           </table>
 
-          <h3 className="sub">The bonus</h3>
+          <h3 className="sub">The free spins</h3>
           <p>
             A scatter shows on a reel with probability 3 × (scatters on the strip) ÷ 40, because there are
             3 rows. The bonus needs all three, so it triggers with
@@ -467,11 +520,33 @@ export default function SlotPage() {
             spins, so we expect {EX.expectedSpins.toFixed(2)} spins instead of {BONUS.spins}. That makes the bonus
             pay {EX.bonusAverage.toFixed(1)} bets on average.
           </p>
+
+          <h3 className="sub">The pick game</h3>
+          <p>
+            A chest on each of reels 2, 3 and 4 starts the pick game. Same idea as the scatters, so it
+            triggers with probability {PICK_PARTS} = <strong>1 in {(1 / EX.pickTrigger).toFixed(1)}</strong>.
+            The player sees 3 identical chests and opens one. Each prize is worth:
+          </p>
+          <table className="paytable">
+            <thead><tr><th>Prize</th><th>How it's worth that</th><th>Average value (bets)</th></tr></thead>
+            <tbody>
+              {PRIZES.map((p) => (
+                <tr key={p}><td>{PRIZE_ROWS[p][0]}</td><td>{PRIZE_ROWS[p][1]}</td><td>{EX.prizeValue[p].toFixed(2)}</td></tr>
+              ))}
+            </tbody>
+            <tfoot><tr><td colSpan={2}>Average of the three</td><td>{EX.pickAverage.toFixed(2)}</td></tr></tfoot>
+          </table>
+          <p>
+            The multiplier prize is worth the extra it adds: on the next {PICK.multiplierSpins} spins every line win
+            pays {PICK.multiplier}× instead of 1×, and an average spin's line wins are {EX.base.toFixed(3)} bets. The player
+            still pays for those spins; they just win more on them.
+          </p>
           <table className="paytable">
             <thead><tr><th>Outcome</th><th>Probability p(o)</th><th>Pays w(o)</th><th>p(o) · w(o)</th></tr></thead>
             <tbody>
               <tr><td>All base game line wins</td><td>…</td><td>…</td><td>{EX.base.toFixed(4)}</td></tr>
-              <tr><td>Bonus triggered</td><td>1 in {(1 / EX.trigger).toFixed(1)}</td><td>{EX.bonusAverage.toFixed(1)} on average</td><td>{EX.bonus.toFixed(4)}</td></tr>
+              <tr><td>Free spins triggered</td><td>1 in {(1 / EX.trigger).toFixed(1)}</td><td>{EX.bonusAverage.toFixed(1)} on average</td><td>{EX.bonus.toFixed(4)}</td></tr>
+              <tr><td>Pick game triggered</td><td>1 in {(1 / EX.pickTrigger).toFixed(1)}</td><td>{EX.pickAverage.toFixed(1)} on average</td><td>{EX.pick.toFixed(4)}</td></tr>
             </tbody>
             <tfoot><tr><td colSpan={3}>RTP</td><td>{EX.total.toFixed(4)} = {pct(EX.total, 2)}</td></tr></tfoot>
           </table>
@@ -489,7 +564,8 @@ export default function SlotPage() {
             <thead><tr><th></th><th>Exact</th><th>Simulated</th></tr></thead>
             <tbody>
               <tr><td>RTP</td><td>{pct(EX.total, 2)}</td><td>{pct(SIM.rtp, 2)}</td></tr>
-              <tr><td>Bonus triggers</td><td>1 in {(1 / EX.trigger).toFixed(1)}</td><td>1 in {(1 / SIM.triggerRate).toFixed(1)}</td></tr>
+              <tr><td>Free spins trigger</td><td>1 in {(1 / EX.trigger).toFixed(1)}</td><td>1 in {(1 / SIM.triggerRate).toFixed(1)}</td></tr>
+              <tr><td>Pick game trigger</td><td>1 in {(1 / EX.pickTrigger).toFixed(1)}</td><td>1 in {(1 / SIM.pickRate).toFixed(1)}</td></tr>
               <tr><td>Hit frequency (any win)</td><td>–</td><td>{pct(SIM.hitRate)}</td></tr>
               <tr><td>σ per spin (volatility)</td><td>–</td><td>{SIM.sigma.toFixed(2)}</td></tr>
               <tr><td>Times the {MAX_WIN.toLocaleString()}× cap was hit</td><td>–</td><td>{SIM.capped}</td></tr>
